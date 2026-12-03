@@ -5,12 +5,14 @@ import { useApi } from '../lib/useApi'
 import { HealthBackgroundView } from '../components/HealthBackground'
 import { REFERRAL_STATUS, certificateLabel, examRequestStatus } from '../lib/documents'
 import { AccessLogButton, ClinicalEntries, EmergencyGate } from '../components/ClinicalRecord'
+import { ExamResultList } from '../components/ExamResults'
+import { useSession } from '../lib/session'
 
 type Row = Record<string, unknown>
 interface Data {
   patient: Row; level: 'DOCTOR' | 'NURSING' | 'ADMINISTRATIVE'
   allergies?: Row[]; background?: Row | null; medical_records?: Row[]; prescriptions?: Row[]; exam_requests?: Row[]; certificates?: Row[]; referrals?: Row[]; triages?: Row[]; administrative?: Row[]
-  clinical_entries?: Row[]; emergency?: Row | null
+  clinical_entries?: Row[]; emergency?: Row | null; exam_results?: Row[]
 }
 
 const RECORD_SECTIONS: [string, string][] = [
@@ -24,6 +26,7 @@ const n = (v: unknown) => (v == null ? '—' : String(v).replace(/\.0+$/, '').re
 export default function PatientHistory() {
   const { id } = useParams()
   const { data, loading, error, reload } = useApi<Data>(`api/patients/${id}/history`)
+  const { can } = useSession()
   if (loading && !data) return <Loading />
   if (error?.code === 'ERR_NO_CARE_LINK' && (error.data as Row | undefined)?.emergency_access) {
     return <EmergencyGate patientId={String(id)} message={error.message} onOpened={reload} />
@@ -57,6 +60,11 @@ export default function PatientHistory() {
         {clinical && (
           <Panel title="Registros da equipe" meta="enfermagem, exames, outros médicos e emergência">
             <ClinicalEntries patientId={String(id)} entries={data.clinical_entries ?? []} canAdd onSaved={reload} />
+          </Panel>
+        )}
+        {clinical && (
+          <Panel title="Resultados de exames" meta="laudos, imagens e PDF de quem realizou o exame">
+            <ExamResultList results={data.exam_results ?? []} canRelease={can('exames.resultado.liberar')} onChanged={reload} />
           </Panel>
         )}
         {clinical && (

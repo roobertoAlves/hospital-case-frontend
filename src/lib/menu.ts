@@ -1,6 +1,6 @@
 import {
   CalendarDays, CalendarPlus, FileCheck, Syringe, ClipboardList, FileText, FlaskConical, HeartPulse, House, IdCard, KeyRound, ListChecks,
-  LifeBuoy, Search, ShieldCheck, Siren, Stethoscope, TestTubes, UserCircle, UserPlus, Users, UsersRound, type LucideIcon,
+  LifeBuoy, ScanLine, Search, ShieldCheck, Siren, Stethoscope, TestTubes, UserCircle, UserPlus, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 
 export interface ItemMenu {
@@ -22,6 +22,7 @@ export const MENU: ItemMenu[] = [
   { section: 'Assistência', label: 'Minha agenda', to: '/agenda', permission: 'agenda.view.propria', icon: CalendarDays },
   { section: 'Assistência', label: 'Fila de triagem', to: '/triagem', permission: 'triagem.fila', icon: HeartPulse, groups: ['enfermeiro'], strict: true },
   { section: 'Assistência', label: 'Fila de atendimento', to: '/atendimento', permission: 'atendimento.fila', icon: Stethoscope, groups: ['medico'], strict: true },
+  { section: 'Assistência', label: 'Laudos de exames', to: '/laudos', permission: 'exames.resultado.registrar', icon: ScanLine, groups: ['medico', 'enfermeiro'], strict: true },
   { section: 'Administração', label: 'Usuários e permissões', to: '/admin', permission: 'usuarios.view', icon: ShieldCheck, groups: ['admin'] },
   { section: 'Administração', label: 'Profissionais', to: '/profissionais', permission: 'profissionais.manage', icon: IdCard },
   { section: 'Administração', label: 'Especialidades', to: '/especialidades', permission: 'especialidades.manage', icon: ListChecks },

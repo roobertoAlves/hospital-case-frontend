@@ -8,6 +8,7 @@ import { examRequestStatus } from '../../lib/documents'
 import { openFile, ApiError, get, readFile, post } from '../../lib/api'
 import { formatDate, formatDateTime, formatTime, categoryLabel, examStatus } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
+import { ExamResultList } from '../../components/ExamResults'
 
 type Row = Record<string, unknown>
 interface Data { exams: Row[]; exam_requests: Row[]; all_requests: Row[]; medical_orders: Row[]; types: Row[]; today: string }
@@ -116,6 +117,8 @@ export default function MyExams() {
         </Panel>
       )}
 
+      <PortalResults />
+
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <Panel title="Agendamentos" meta={String(data.exams.length)}>
           {data.exams.length === 0 ? <p className="text-muted">Nenhum exame marcado.</p> : (
@@ -186,5 +189,15 @@ export default function MyExams() {
           setCancelling(null)
         }} />
     </>
+  )
+}
+
+function PortalResults() {
+  const { data, loading, error } = useApi<{ results: Row[] }>('api/portal/exam-results')
+  return (
+    <Panel title="Resultados de exames" meta="laudos e imagens liberados pela clínica" className="mb-5">
+      {loading && !data ? <Loading variant="list" /> : error ? <Empty>{error.message}</Empty> : <ExamResultList results={data?.results ?? []} portal />}
+      <p className="mt-3 text-[12px] text-faint">Alguns resultados são entregues pelo médico na consulta antes de aparecerem aqui.</p>
+    </Panel>
   )
 }

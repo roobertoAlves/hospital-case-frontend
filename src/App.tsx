@@ -36,6 +36,7 @@ const VaccinationRoom = lazy(() => import('./pages/VaccinationRoom'))
 const Tickets = lazy(() => import('./pages/Tickets'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Team = lazy(() => import('./pages/Team'))
+const ExamReports = lazy(() => import('./pages/ExamReports'))
 const Home = lazy(() => import('./pages/public/Home'))
 const Catalog = lazy(() => import('./pages/public/Catalog'))
 const SignUp = lazy(() => import('./pages/public/SignUp'))
@@ -128,6 +129,7 @@ const router = createBrowserRouter([
       { path: 'chamados', element: page(<Tickets />) },
       { path: 'perfil', element: page(<Profile />) },
       { path: 'equipe', element: page(<Team />) },
+      { path: 'laudos', element: page(<ExamReports />) },
       { path: '*', element: <Empty>Página não encontrada.</Empty> },
     ],
   },
