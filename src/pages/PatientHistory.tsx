@@ -4,11 +4,13 @@ import { formatDate, formatDateTime, appointmentStatus, examStatus } from '../li
 import { useApi } from '../lib/useApi'
 import { HealthBackgroundView } from '../components/HealthBackground'
 import { REFERRAL_STATUS, certificateLabel, examRequestStatus } from '../lib/documents'
+import { AccessLogButton, ClinicalEntries, EmergencyGate } from '../components/ClinicalRecord'
 
 type Row = Record<string, unknown>
 interface Data {
   patient: Row; level: 'DOCTOR' | 'NURSING' | 'ADMINISTRATIVE'
   allergies?: Row[]; background?: Row | null; medical_records?: Row[]; prescriptions?: Row[]; exam_requests?: Row[]; certificates?: Row[]; referrals?: Row[]; triages?: Row[]; administrative?: Row[]
+  clinical_entries?: Row[]; emergency?: Row | null
 }
 
 const RECORD_SECTIONS: [string, string][] = [
@@ -21,8 +23,11 @@ const n = (v: unknown) => (v == null ? '—' : String(v).replace(/\.0+$/, '').re
 
 export default function PatientHistory() {
   const { id } = useParams()
-  const { data, loading, error } = useApi<Data>(`api/patients/${id}/history`)
+  const { data, loading, error, reload } = useApi<Data>(`api/patients/${id}/history`)
   if (loading && !data) return <Loading />
+  if (error?.code === 'ERR_NO_CARE_LINK' && (error.data as Row | undefined)?.emergency_access) {
+    return <EmergencyGate patientId={String(id)} message={error.message} onOpened={reload} />
+  }
   if (error || !data) return <Empty>{error?.message ?? 'Histórico indisponível.'}</Empty>
   const p = data.patient
   const doctor = data.level === 'DOCTOR'
@@ -34,8 +39,12 @@ export default function PatientHistory() {
       <PageHeader
         breadcrumb={[{ label: 'Pacientes', to: '/pacientes' }, { label: String(p.nome), to: `/pacientes/${id}` }, { label: 'Histórico' }]}
         title={`Histórico de ${p.nome}`}
+        actions={clinical ? <AccessLogButton patientId={String(id)} /> : undefined}
         subtitle={`${doctor ? 'Visão médica: atendimentos, triagens, receitas e exames.' : clinical ? 'Visão da enfermagem: triagens e alergias.' : 'Visão administrativa: consultas e exames agendados, sem dados clínicos.'} O acesso fica registrado na auditoria.`}
       />
+      {data.emergency && (
+        <div className="mb-5"><Alert tone="erro"><strong>Acesso de emergência ativo</strong> até {formatDateTime(data.emergency.expira_em)}. Justificativa: {String(data.emergency.justificativa)}</Alert></div>
+      )}
       {clinical && (
         <div className="mb-5">
           <Alert tone={allergies.length ? 'erro' : 'nota'}>
@@ -45,6 +54,11 @@ export default function PatientHistory() {
         </div>
       )}
       <div className="grid gap-5">
+        {clinical && (
+          <Panel title="Registros da equipe" meta="enfermagem, exames, outros médicos e emergência">
+            <ClinicalEntries patientId={String(id)} entries={data.clinical_entries ?? []} canAdd onSaved={reload} />
+          </Panel>
+        )}
         {clinical && (
           <Panel title="Antecedentes e hábitos" meta="antecedentes pessoais, hábitos de vida e história familiar">
             <HealthBackgroundView background={data.background ?? null} />
