@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ReasonDialog, useNotice } from '../components/notices'
 import { DayNavigator } from '../components/DayNavigator'
-import { Button, ButtonLink, PageHeader, Loading, Panel, Badge, Main, Table, Td, Th, Empty } from '../components/ui'
+import { Button, ButtonLink, PageHeader, Loading, Panel, Badge, Main, Table, Td, Th, Empty, ClickRow } from '../components/ui'
 import { ApiError, post } from '../lib/api'
 import { longDate, todayIso, formatTime, examStatus } from '../lib/format'
 import { useSession } from '../lib/session'
@@ -50,7 +50,7 @@ export default function Exams() {
                       const [label, tone] = examStatus(x.status)
                       const id = x.id_exame_agendado
                       return (
-                        <tr key={String(id)}>
+                        <ClickRow key={String(id)} to={can('pacientes.view') ? `/pacientes/${x.id_paciente}` : undefined}>
                           <Td className="num text-[15px] font-semibold">{formatTime(x.data_hora)}</Td>
                           <Td>{can('pacientes.view') ? <Link to={`/pacientes/${x.id_paciente}`} className="hover:text-brand-700">{String(x.paciente)}</Link> : String(x.paciente)}</Td>
                           <Td><Main sub={`${x.duracao_min} min`}>{String(x.exame)}</Main></Td>
@@ -62,7 +62,7 @@ export default function Exams() {
                               <Button small variant="perigoTexto" onClick={() => setCancelling(x)}>Cancelar</Button>
                             </>}
                           </Td>
-                        </tr>
+                        </ClickRow>
                       )
                     })}
                   </Table>

@@ -1,7 +1,7 @@
 import { ListChecks, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Button, ButtonLink, PageHeader, Loading, Input, Panel, Badge, Main, Select, Table, Td, Th, Empty } from '../components/ui'
+import { Button, ButtonLink, PageHeader, Loading, Input, Panel, Badge, Main, Select, Table, Td, Th, Empty, ClickRow } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 type Row = Record<string, unknown>
@@ -55,14 +55,14 @@ export default function Professionals() {
               const license = p.crm ? `CRM ${p.crm}/${p.crm_uf}` : p.coren ? `COREN ${p.coren}/${p.coren_uf}` : '—'
               const sub = p.tipo === 'medico' ? String(p.especialidades ?? 'sem especialidade') : p.tipo === 'funcionario' ? String(p.cargo ?? '') : ''
               return (
-                <tr key={String(p.id_profissional)}>
+                <ClickRow key={String(p.id_profissional)} to={`/profissionais/${p.id_profissional}`}>
                   <Td><Link to={`/profissionais/${p.id_profissional}`} className="hover:text-brand-700"><Main sub={sub || undefined}>{String(p.nome)}</Main></Link></Td>
                   <Td>{TYPE[String(p.tipo)]}</Td>
                   <Td className="num whitespace-nowrap">{license}</Td>
                   <Td className="hidden lg:table-cell">{p.usuario_email ? <>{String(p.usuario_email)}{String(p.usuario_status) === '0' && <> <Badge>usuário inativo</Badge></>}</> : <span className="text-faint">sem acesso</span>}</Td>
                   <Td className="hidden md:table-cell"><Badge tone={active ? 'positive' : 'neutral'}>{active ? 'Ativo' : 'Inativo'}</Badge></Td>
                   <Td className="text-right"><ButtonLink to={`/profissionais/${p.id_profissional}`} small>Abrir</ButtonLink></Td>
-                </tr>
+                </ClickRow>
               )
             })}
           </Table>

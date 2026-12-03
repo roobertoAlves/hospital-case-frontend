@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { FilePlus2, Paperclip, X } from 'lucide-react'
-import { Alert, Badge, Button, Empty, Field, Input, Loading, PageHeader, Panel, Table, Tabs, Td, TextArea, Th } from '../components/ui'
+import { Alert, Badge, Button, Empty, Field, Input, Loading, PageHeader, Panel, Table, Tabs, Td, TextArea, Th, ClickRow } from '../components/ui'
 import { Dialog, useNotice } from '../components/notices'
 import { ApiError, post, readFile } from '../lib/api'
 import { formatDateTime } from '../lib/format'
@@ -31,7 +31,7 @@ export default function ExamReports() {
             {data.exams.map((x) => {
               const done = !!x.id_resultado
               return (
-                <tr key={String(x.id_exame_agendado)}>
+                <ClickRow key={String(x.id_exame_agendado)} onOpen={() => setTarget({ exam: x, complement: done })} title={done ? 'Registrar laudo complementar' : 'Registrar laudo'}>
                   <Td className="num whitespace-nowrap">{formatDateTime(x.data_hora)}</Td>
                   <Td><Link to={`/pacientes/${x.id_paciente}/historico`} className="text-brand-700 hover:underline">{String(x.paciente)}</Link></Td>
                   <Td>{x.codigo ? <span className="num mr-1.5 text-muted">{String(x.codigo)}</span> : null}{String(x.exame)}
@@ -44,7 +44,7 @@ export default function ExamReports() {
                       {done ? 'Laudo complementar' : 'Registrar laudo'}
                     </Button>
                   </Td>
-                </tr>
+                </ClickRow>
               )
             })}
           </Table>
