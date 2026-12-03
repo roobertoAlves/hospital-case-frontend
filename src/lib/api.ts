@@ -27,7 +27,7 @@ export interface ApiResponse<T> {
 type Params = Record<string, string | number | boolean | null | undefined>
 
 interface Envelope<T> {
-  status?: boolean
+  status?: 'success' | 'error' | boolean
   data?: T
   message?: string
   error?: string
@@ -137,7 +137,7 @@ async function request<T>(config: AxiosRequestConfig): Promise<ApiResponse<T>> {
       : `Resposta inesperada do servidor (HTTP ${r.status}).`)
   }
   const ok = r.status >= 200 && r.status < 300
-  if (!ok || json.status === false) {
+  if (!ok || json.status === 'error' || json.status === false) {
     const error = new ApiError(r.status, json.error ?? 'ERR', json.message ?? 'Não foi possível concluir.', json.details)
     if (r.status === 401 || error.code === 'ERR_PASSWORD_CHANGE_REQUIRED') {
       listeners.forEach((fn) => fn(error))
