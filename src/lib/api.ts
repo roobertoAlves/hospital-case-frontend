@@ -121,7 +121,19 @@ async function sendWaking<R>(config: AxiosRequestConfig, retryOn: number[]): Pro
   }
 }
 
-async function request<T>(config: AxiosRequestConfig): Promise<ApiResponse<T>> {
+async function renewCsrf(): Promise<boolean> {
+  try {
+    const r = await sendWaking<Envelope<{ csrf?: string }>>({ method: 'get', url: 'api/auth/session' }, WAKE_STATUS)
+    const token = r.data?.data?.csrf
+    if (!token) return false
+    setCsrf(token)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function request<T>(config: AxiosRequestConfig, retried = false): Promise<ApiResponse<T>> {
   const isGet = (config.method ?? 'get') === 'get'
   let r: AxiosResponse<Envelope<T> | string>
   try {
@@ -137,6 +149,11 @@ async function request<T>(config: AxiosRequestConfig): Promise<ApiResponse<T>> {
       : `Resposta inesperada do servidor (HTTP ${r.status}).`)
   }
   const ok = r.status >= 200 && r.status < 300
+  if (r.status === 403 && json.error === 'ERR_CSRF' && !retried) {
+    // The server lost the session (restart, idle sleep or a browser restored from disk):
+    // fetch a new token once and repeat the request instead of leaving the screen stuck.
+    if (await renewCsrf()) return request<T>(config, true)
+  }
   if (!ok || json.status === 'error' || json.status === false) {
     const error = new ApiError(r.status, json.error ?? 'ERR', json.message ?? 'Não foi possível concluir.', json.details)
     if (r.status === 401 || error.code === 'ERR_PASSWORD_CHANGE_REQUIRED') {
