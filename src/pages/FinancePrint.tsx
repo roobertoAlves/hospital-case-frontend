@@ -114,7 +114,7 @@ function PayrollReport({ month }: { month: string }) {
       subtitle={`${items.length} profissional(is) · CLT ${num(r.clt_qtd)} · PJ ${num(r.pj_qtd)} · líquido total ${brl(data.total)}`}>
       <PrintTable head={['Profissional', 'Vínculo', 'Salário base', 'Repasse', 'Adicionais', 'Descontos', 'Líquido', 'Situação']}
         rows={items.map((f) => [
-          <>{String(f.profissional)}<span className="block capitalize text-muted">{String(f.tipo_profissional)}</span></>,
+          <>{String(f.profissional)}<span className="block text-muted">{ROLE[String(f.tipo_profissional)] ?? String(f.tipo_profissional)}</span></>,
           String(f.vinculo).toUpperCase(), brl(f.salario_base), brl(f.repasse), brl(f.adicionais), brl(f.descontos), <strong>{brl(f.liquido)}</strong>,
           f.status === 'paga' ? `Pago ${formatDate(f.pago_em)}` : 'A pagar',
         ])}
@@ -137,6 +137,8 @@ function Box({ label, value }: { label: string; value: string }) {
   return <div className="rounded border border-line p-2"><p className="text-[11px] text-muted">{label}</p><p className="num font-semibold">{value}</p></div>
 }
 
+const ROLE: Record<string, string> = { medico: 'Médico', enfermeiro: 'Enfermeiro', recepcionista: 'Recepcionista', tecnico: 'Técnico', administrativo: 'Administrativo', funcionario: 'Funcionário' }
+
 function PayStatement({ id }: { id: string }) {
   const { data, loading, error } = useApi<Row>(`api/finance/payroll/${id}`)
   if (loading && !data) return <div className="p-8"><Loading variant="document" /></div>
@@ -148,14 +150,17 @@ function PayStatement({ id }: { id: string }) {
     <Sheet title={f.vinculo === 'pj' ? 'Demonstrativo de repasse' : 'Demonstrativo de pagamento'} number={`Competência ${monthLabel(String(f.competencia))}`}>
       <section className="grid grid-cols-2 gap-2 rounded border border-line p-3">
         <p><span className="text-muted">Profissional:</span> <strong>{String(f.profissional)}</strong></p>
-        <p><span className="text-muted">Função:</span> <span className="capitalize">{String(f.tipo_profissional)}</span></p>
+        <p><span className="text-muted">Função:</span> {ROLE[String(f.tipo_profissional)] ?? String(f.tipo_profissional)}</p>
         <p><span className="text-muted">Vínculo:</span> {String(f.vinculo).toUpperCase()}</p>
         <p><span className="text-muted">Situação:</span> {f.status === 'paga' ? `Pago em ${formatDate(f.pago_em)}` : `A pagar até ${formatDate(data.vencimento)}`}</p>
       </section>
       <div className="mt-5">
         <PrintTable head={['Descrição', 'Referência', 'Proventos', 'Descontos']}
           rows={lines.map((l) => [String(l.descricao), String(l.referencia ?? ''), num(l.provento) ? brl(l.provento) : '', num(l.desconto) ? brl(l.desconto) : ''])}
-          foot={['Líquido a receber', '', '', brl(f.liquido)]} />
+          foot={['Totais', '', brl(lines.reduce((s, l) => s + num(l.provento), 0)), brl(lines.reduce((s, l) => s + num(l.desconto), 0))]} />
+        <p className="mt-3 flex justify-end gap-6 rounded border border-ink px-3 py-2 text-[14px]">
+          <span>Líquido a receber</span><strong className="num">{brl(f.liquido)}</strong>
+        </p>
       </div>
       {production.length > 0 && (
         <div className="mt-6 break-inside-avoid">

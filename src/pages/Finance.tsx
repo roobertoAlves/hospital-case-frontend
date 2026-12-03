@@ -9,12 +9,13 @@ import {
 import { Dialog, ReasonDialog } from '../components/notices'
 import { formatDate, type Tone } from '../lib/format'
 import { useApi } from '../lib/useApi'
+import Payroll from './finance/Payroll'
 import Stock from './finance/Stock'
 import { Bars, CATEGORY, METHOD, brl, currentMonth, monthLabel, num, shortMonth, useSave, type Row } from './finance/shared'
 
 type Tab = 'geral' | 'contas' | 'precos' | 'materiais' | 'folha'
 /** Filters and paging of every tab: cleared when the tab changes. */
-const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'ordem', 'pagina', 'por_pagina']
+const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'vinculo', 'ordem', 'pagina', 'por_pagina']
 const PRICE_TYPE: Record<string, string> = { consulta: 'Consultas', exame: 'Exames', vacina: 'Vacinas' }
 
 function entryStatus(e: Row): [string, Tone] {
@@ -455,123 +456,6 @@ function InsurerDialog({ insurer, onClose, onDone }: { insurer: Row | 'novo' | n
         <Field label="Prazo de repasse (dias)" name="prazo_pagamento_dias" error={errors.prazo_pagamento_dias}><Input value={String(f.prazo_pagamento_dias)} onChange={set('prazo_pagamento_dias')} inputMode="numeric" /></Field>
         <label className="flex items-center gap-2 self-end pb-2 text-[13px]"><input type="checkbox" checked={!!f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} />Ativo (aceito em novos atendimentos)</label>
         <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" onClick={onClose}>Voltar</Button><Button type="submit" variant="primario" loading={saving}>Salvar</Button></div>
-      </form>
-    </Dialog>
-  )
-}
-
-// ---- Folha -------------------------------------------------------------------------------
-
-function Payroll({ month }: { month: string }) {
-  const { data, loading, error, reload } = useApi<Row>('api/finance/payroll', { competencia: month })
-  const { data: staff, reload: reloadStaff } = useApi<{ profissionais: Row[] }>('api/finance/staff')
-  const { saving, run } = useSave(reload)
-  const [item, setItem] = useState<Row | null>(null)
-  const [person, setPerson] = useState<Row | null>(null)
-  const items = (data?.itens as Row[]) ?? []
-  const future = month > currentMonth()
-
-  return (
-    <div className="space-y-4">
-      <Panel noPadding title={`Folha de ${monthLabel(month)}`} meta={data ? `${items.length} item(ns) · total líquido ${brl(data.total)} · ${num(data.abertas)} a pagar` : undefined}
-        actions={<Button small variant="primario" icon={Receipt} loading={saving} disabled={future}
-          onClick={() => run('api/finance/payroll', { competencia: month })}>{items.length ? 'Gerar itens faltantes' : 'Gerar folha'}</Button>}>
-        {data && num(data.sem_folha) > 0 && items.length > 0 && <div className="p-3"><Alert>{num(data.sem_folha)} profissional(is) ativo(s) ainda sem item nesta competência.</Alert></div>}
-        {loading && !data ? <Loading variant="table" /> : error ? <div className="p-5"><Empty>{error.message}</Empty></div> : !items.length ? (
-          <div className="p-5"><Empty icon={Receipt}>Folha não gerada. Ao gerar, o sistema fatura o mês, calcula o repasse dos médicos PJ sobre as consultas faturadas e o salário CLT com desconto de 11%.</Empty></div>
-        ) : (
-          <Table header={<><Th>Profissional</Th><Th>Vínculo</Th><Th className="text-right">Salário</Th><Th className="text-right">Repasse</Th><Th className="hidden lg:table-cell text-right">+ / −</Th><Th className="text-right">Líquido</Th><Th>Situação</Th></>}>
-            {items.map((f) => (
-              <ClickRow key={String(f.id_folha)} onOpen={() => setItem(f)} title="Ajustar ou pagar">
-                <Td>{String(f.profissional)}<span className="block text-[12px] capitalize text-muted">{String(f.tipo_profissional)}</span></Td>
-                <Td><Badge tone={f.vinculo === 'pj' ? 'accent' : 'neutral'}>{String(f.vinculo).toUpperCase()}</Badge></Td>
-                <Td className="num text-right">{brl(f.salario_base)}</Td>
-                <Td className="num text-right">{brl(f.repasse)}</Td>
-                <Td className="num hidden text-right text-[12px] text-muted lg:table-cell">+{brl(f.adicionais)} / −{brl(f.descontos)}</Td>
-                <Td className="num text-right font-medium">{brl(f.liquido)}</Td>
-                <Td><Badge tone={f.status === 'paga' ? 'positive' : 'warning'}>{f.status === 'paga' ? `Pago ${formatDate(f.pago_em)}` : 'A pagar'}</Badge></Td>
-              </ClickRow>
-            ))}
-          </Table>
-        )}
-      </Panel>
-
-      <Panel noPadding title="Remuneração da equipe" meta="CLT: salário com desconto de 11% · PJ: % das consultas faturadas pelo médico">
-        <Table header={<><Th>Profissional</Th><Th>Vínculo</Th><Th className="text-right">Salário base</Th><Th className="text-right">Repasse</Th></>}>
-          {(staff?.profissionais ?? []).map((p) => (
-            <ClickRow key={String(p.id_profissional)} onOpen={() => setPerson(p)} title="Editar remuneração" className={p.ativo ? '' : 'opacity-60'}>
-              <Td>{String(p.nome)}<span className="block text-[12px] capitalize text-muted">{String(p.tipo)}{!p.ativo && ' · inativo'}</span></Td>
-              <Td><Badge tone={p.vinculo === 'pj' ? 'accent' : 'neutral'}>{String(p.vinculo).toUpperCase()}</Badge></Td>
-              <Td className="num text-right">{num(p.salario_base) ? brl(p.salario_base) : '—'}</Td>
-              <Td className="num text-right">{num(p.repasse_pct) ? `${num(p.repasse_pct)}%` : '—'}</Td>
-            </ClickRow>
-          ))}
-        </Table>
-      </Panel>
-      <PayrollDialog item={item} onClose={() => setItem(null)} onDone={() => { setItem(null); reload() }} />
-      <CompensationDialog person={person} onClose={() => setPerson(null)} onDone={() => { setPerson(null); reloadStaff() }} />
-    </div>
-  )
-}
-
-function PayrollDialog({ item, onClose, onDone }: { item: Row | null; onClose: () => void; onDone: () => void }) {
-  const { errors, saving, run } = useSave(onDone)
-  const [add, setAdd] = useState('')
-  const [ded, setDed] = useState('')
-  const [key, setKey] = useState<unknown>(null)
-  if (item !== key) {
-    setKey(item)
-    setAdd(String(item?.adicionais ?? '0'))
-    setDed(String(item?.descontos ?? '0'))
-  }
-  if (!item) return null
-  const paid = item.status === 'paga'
-  return (
-    <Dialog open onClose={onClose} title={`${String(item.profissional)} · ${String(item.competencia)}`}>
-      <div className="space-y-3 text-[13px]">
-        <dl className="grid grid-cols-2 gap-2 rounded-lg bg-raised p-3">
-          <dt className="text-muted">Vínculo</dt><dd className="text-right">{String(item.vinculo).toUpperCase()}</dd>
-          <dt className="text-muted">Salário base</dt><dd className="num text-right">{brl(item.salario_base)}</dd>
-          <dt className="text-muted">Repasse por produção</dt><dd className="num text-right">{brl(item.repasse)}</dd>
-          <dt className="text-muted">Líquido</dt><dd className="num text-right font-semibold">{brl(item.liquido)}</dd>
-        </dl>
-        {paid ? <p className="text-muted">Pago em {formatDate(item.pago_em)}. Itens pagos não mudam.</p> : (
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(`api/finance/payroll/${item.id_folha}`, { adicionais: add, descontos: ded }) }}>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Adicionais (R$)" name="adicionais" error={errors.adicionais} help="Plantões, horas extras"><Input inputMode="decimal" value={add} onChange={(e) => setAdd(e.target.value)} /></Field>
-              <Field label="Descontos (R$)" name="descontos" error={errors.descontos} help="INSS, faltas, adiantamentos"><Input inputMode="decimal" value={ded} onChange={(e) => setDed(e.target.value)} /></Field>
-            </div>
-            <div className="flex justify-between gap-2">
-              <Button type="submit" loading={saving}>Salvar ajuste</Button>
-              <Button type="button" variant="primario" icon={Banknote} loading={saving} onClick={() => run(`api/finance/payroll/${item.id_folha}/pay`, {})}>Registrar pagamento</Button>
-            </div>
-          </form>
-        )}
-      </div>
-    </Dialog>
-  )
-}
-
-function CompensationDialog({ person, onClose, onDone }: { person: Row | null; onClose: () => void; onDone: () => void }) {
-  const { errors, saving, run } = useSave(onDone)
-  const [f, setF] = useState({ vinculo: 'clt', salario_base: '', repasse_pct: '' })
-  const [key, setKey] = useState<unknown>(null)
-  if (person !== key) {
-    setKey(person)
-    setF({ vinculo: String(person?.vinculo ?? 'clt'), salario_base: String(person?.salario_base ?? '0'), repasse_pct: String(person?.repasse_pct ?? '0') })
-  }
-  if (!person) return null
-  const doctor = person.tipo === 'medico'
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  return (
-    <Dialog open onClose={onClose} title={`Remuneração · ${String(person.nome)}`}>
-      <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); run(`api/finance/staff/${person.id_profissional}`, f) }}>
-        <Field label="Vínculo" name="vinculo" error={errors.vinculo}><Select value={f.vinculo} onChange={set('vinculo')}><option value="clt">CLT</option><option value="pj">PJ</option></Select></Field>
-        <Field label="Salário base (R$)" name="salario_base" error={errors.salario_base}><Input inputMode="decimal" value={f.salario_base} onChange={set('salario_base')} /></Field>
-        <Field label="Repasse (%)" name="repasse_pct" error={errors.repasse_pct} help={doctor ? 'Sobre consultas faturadas' : 'Só médicos'}>
-          <Input inputMode="decimal" value={f.repasse_pct} onChange={set('repasse_pct')} disabled={!doctor} /></Field>
-        <p className="text-[12px] text-muted sm:col-span-3">A mudança vale para a próxima folha gerada; folhas já geradas não mudam.</p>
-        <div className="flex justify-end gap-2 sm:col-span-3"><Button type="button" onClick={onClose}>Voltar</Button><Button type="submit" variant="primario" loading={saving}>Salvar</Button></div>
       </form>
     </Dialog>
   )

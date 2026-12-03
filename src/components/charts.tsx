@@ -35,6 +35,46 @@ export function ColumnChart({ data, height = 'h-44', format = (v: number) => v.t
   )
 }
 
+export interface StackSeries { key: string; label: string; color: string }
+export interface StackColumn { label: string; values: Record<string, number>; projected?: boolean; note?: string }
+
+/** Stacked vertical bars (e.g. CLT, PJ and charges per month); projected columns are hatched. */
+export function StackedColumns({ data, series, height = 'h-48', format = (v: number) => v.toLocaleString('pt-BR') }: {
+  data: StackColumn[]; series: StackSeries[]; height?: string; format?: (v: number) => string
+}) {
+  const total = (d: StackColumn) => series.reduce((s, k) => s + (d.values[k.key] ?? 0), 0)
+  const max = Math.max(1, ...data.map(total))
+  return (
+    <div>
+      <div className={`flex ${height} items-end gap-3`}>
+        {data.map((d, i) => {
+          const t = total(d)
+          const title = [`${d.label}${d.projected ? ' (previsão)' : ''}: ${format(t)}`, ...series.map((k) => `${k.label}: ${format(d.values[k.key] ?? 0)}`), d.note]
+            .filter(Boolean).join('\n')
+          return (
+            <div key={i} className="flex h-full flex-1 flex-col items-center justify-end" title={title}>
+              <span className="num mb-1 text-[11px] text-muted">{t ? format(t) : ''}</span>
+              <div className={`flex w-full max-w-14 flex-col-reverse overflow-hidden rounded-t ${d.projected ? 'border border-dashed border-ink/40 opacity-60' : ''}`}
+                style={{ height: `${t ? Math.max(2, (t / max) * 85) : 0}%` }}>
+                {series.map((k) => (
+                  <span key={k.key} className="w-full" style={{ height: `${t ? ((d.values[k.key] ?? 0) / t) * 100 : 0}%`, background: k.color }} />
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-1.5 flex gap-3">
+        {data.map((d, i) => <span key={i} className={`flex-1 truncate text-center text-[11px] ${d.projected ? 'font-medium text-brand-600' : 'text-muted'}`}>{d.label}</span>)}
+      </div>
+      <p className="mt-3 flex flex-wrap gap-4 text-[12px] text-muted">
+        {series.map((k) => <span key={k.key} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: k.color }} />{k.label}</span>)}
+        {data.some((d) => d.projected) && <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-dashed border-ink/40" />Previsão</span>}
+      </p>
+    </div>
+  )
+}
+
 export interface RefLine { value: number; label: string; color: string }
 
 /** Line over time with horizontal reference lines (e.g. reorder point, safety stock). */
