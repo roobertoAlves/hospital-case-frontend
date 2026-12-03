@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { FilePlus2, Paperclip, X } from 'lucide-react'
 import { Alert, Badge, Button, Empty, Field, Input, Loading, PageHeader, Panel, Table, Tabs, Td, TextArea, Th, ClickRow } from '../components/ui'
 import { Dialog, useNotice } from '../components/notices'
-import { ApiError, post, readFile } from '../lib/api'
+import { ApiError, postForm } from '../lib/api'
 import { formatDateTime } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
@@ -79,11 +79,11 @@ function ReportDialog({ target, onClose, onSaved }: { target: { exam: Row; compl
     if (!target) return
     setSending(true)
     try {
-      const anexos = await Promise.all(files.map(async (f) => ({ nome: f.name, base64: await readFile(f) })))
-      const r = await post('api/exam-results', {
+      // multipart/form-data: the files go as "anexos" parts; the server keeps them as Base64
+      const r = await postForm('api/exam-results', {
         id_exame_agendado: target.exam.id_exame_agendado, laudo: report, conclusao: conclusion,
-        critico: critical, liberado_portal: release, complementa_id: target.complement ? target.exam.id_resultado : '', anexos,
-      })
+        critico: critical, liberado_portal: release, complementa_id: target.complement ? target.exam.id_resultado : '',
+      }, { anexos: files })
       notify(r.message ?? 'Laudo registrado.'); reset(); onSaved()
     } catch (err) {
       if (err instanceof ApiError) { if (err.details) setErrors(err.details); notify(err.message, false) }

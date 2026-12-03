@@ -3,7 +3,7 @@ import { Camera, Download, KeyRound, Upload } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useNotice } from '../components/notices'
 import { Avatar, Badge, Button, Empty, Field, Input, Loading, Main, PageHeader, Panel, Table, Td, Th } from '../components/ui'
-import { ApiError, openFile, post, readFile } from '../lib/api'
+import { ApiError, openFile, postForm, readFile } from '../lib/api'
 import { formatDateTime } from '../lib/format'
 import { useSession } from '../lib/session'
 import { useApi } from '../lib/useApi'
@@ -23,6 +23,7 @@ export default function Profile() {
   const files = useApi<Row[]>('api/files')
   const [name, setName] = useState(user?.nome ?? '')
   const [photo, setPhoto] = useState('')
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [changePassword, setChangePassword] = useState(false)
   const [current, setCurrent] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -37,19 +38,20 @@ export default function Profile() {
     if (!f) return
     if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) { notify('Escolha uma imagem PNG, JPEG, GIF ou WEBP.', false); return }
     if (f.size > MAX_PHOTO_BYTES) { notify('A foto deve ter até 2 MB.', false); return }
-    setPhoto(await readFile(f))
+    setPhoto(await readFile(f)) // preview only; the file itself goes as a multipart part
+    setPhotoFile(f)
   }
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
     setSaving(true)
     try {
-      const r = await post('api/profile', {
-        nome: name, photo_base64: photo,
+      const r = await postForm('api/profile', {
+        nome: name,
         ...(changePassword ? { current_password: current, new_password: newPassword, confirm_password: confirm } : {}),
-      })
+      }, { foto: photoFile })
       notify(r.message ?? 'Perfil atualizado.')
-      setPhoto(''); setCurrent(''); setNewPassword(''); setConfirm(''); setChangePassword(false)
+      setPhoto(''); setPhotoFile(null); setCurrent(''); setNewPassword(''); setConfirm(''); setChangePassword(false)
       await refresh()
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Não foi possível salvar.', false)
@@ -63,7 +65,7 @@ export default function Profile() {
     if (f.size > MAX_FILE_BYTES) { notify('Arquivo maior que 10 MB.', false); return }
     setUploading(true)
     try {
-      const r = await post('api/files', { file_base64: await readFile(f), nome_original: f.name, public: publicFile ? '1' : '0' })
+      const r = await postForm('api/files', { public: publicFile ? '1' : '0' }, { arquivo: f })
       notify(r.message ?? 'Arquivo enviado.')
       files.reload()
     } catch (err) {

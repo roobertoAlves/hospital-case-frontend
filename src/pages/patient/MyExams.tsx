@@ -5,10 +5,11 @@ import { SlotGrid, type Slot } from '../../components/booking'
 import { SearchSelect } from '../../components/SearchSelect'
 import { Alert, Button, PageHeader, Field, Loading, Input, Panel, Badge, Empty, cx } from '../../components/ui'
 import { examRequestStatus } from '../../lib/documents'
-import { openFile, ApiError, get, readFile, post } from '../../lib/api'
+import { openFile, ApiError, get, post, postForm } from '../../lib/api'
 import { formatDate, formatDateTime, formatTime, categoryLabel, examStatus } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 import { ExamResultList } from '../../components/ExamResults'
+import { ProtectedImage } from '../../components/ProtectedImage'
 
 type Row = Record<string, unknown>
 interface Data { exams: Row[]; exam_requests: Row[]; all_requests: Row[]; medical_orders: Row[]; types: Row[]; today: string }
@@ -53,7 +54,7 @@ export default function MyExams() {
       let orderId = origin.startsWith('p:') ? origin.slice(2) : ''
       if (requires && origin === 'new' && file) {
         if (file.size > 5 * 1024 * 1024) { notify('Arquivo maior que 5 MB.', false); return }
-        const env = await post<{ id_pedido: number }>('api/portal/medical-orders', { file_name: file.name, content: await readFile(file), id_tipo_exame: type })
+        const env = await postForm<{ id_pedido: number }>('api/portal/medical-orders', { id_tipo_exame: type }, { arquivo: file })
         orderId = String(env.data.id_pedido)
       }
       const r = await post('api/portal/exams', { id_tipo_exame: type, date: day, time: h, id_solicitacao: origin.startsWith('s:') ? origin.slice(2) : '', id_pedido: orderId })
@@ -116,6 +117,13 @@ export default function MyExams() {
           </div>
         </Panel>
       )}
+
+      <CatalogCards types={data.types} onPick={(id) => {
+        setMark(true); setType(id)
+        const fromDoctor = data.exam_requests.find((s) => String(s.id_tipo_exame) === id)
+        setOrigin(fromDoctor ? `s:${fromDoctor.id_exame}` : '')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }} />
 
       <PortalResults />
 
@@ -189,6 +197,32 @@ export default function MyExams() {
           setCancelling(null)
         }} />
     </>
+  )
+}
+
+/** Exams of the catalog that have an image; the image comes from the protected Servlet (/api/exam-catalog/{id}/image). */
+function CatalogCards({ types, onPick }: { types: Row[]; onPick: (id: string) => void }) {
+  const withImage = types.filter((t) => Number(t.tem_imagem) === 1)
+  if (withImage.length === 0) return null
+  return (
+    <Panel title="Exames do catálogo" meta={`${withImage.length} com imagem`} className="mb-5">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {withImage.map((t) => (
+          <li key={String(t.id_tipo_exame)} className="flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+            <ProtectedImage src={`api/exam-catalog/${t.id_tipo_exame}/image`} alt={`Imagem ilustrativa: ${t.nome}`} className="aspect-[16/9] w-full" />
+            <div className="flex grow flex-col gap-1 p-3">
+              <span className="font-medium">{String(t.nome)}</span>
+              <span className="text-[12px] text-muted">{categoryLabel(t.categoria)} · {String(t.duracao_min)} min · {String(t.local)}</span>
+              {t.descricao ? <span className="text-[13px] text-muted">{String(t.descricao)}</span> : null}
+              <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                {String(t.exige_pedido) === '1' ? <Badge tone="warning">Exige pedido</Badge> : <Badge tone="positive">Sem pedido</Badge>}
+                <Button small variant="secundario" onClick={() => onPick(String(t.id_tipo_exame))}>Marcar</Button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   )
 }
 
