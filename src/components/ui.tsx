@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { ArrowRight, Loader2, type LucideIcon } from 'lucide-react'
+import { cloneElement, isValidElement } from 'react'
 import type { ButtonHTMLAttributes, ComponentType, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Tone } from '../lib/format'
@@ -228,7 +229,7 @@ export function Field({ label, name, required, help, error, children, className 
       <label htmlFor={name} className="text-[13px] font-medium">
         {label} {required && <span className="text-negative">*</span>}
       </label>
-      {children}
+      {name && isValidElement<{ id?: string }>(children) && !children.props.id ? cloneElement(children, { id: name }) : children}
       {help && !error && <span className="text-[12px] text-faint">{help}</span>}
       {error && <span className="text-[12px] text-negative" role="alert">{error}</span>}
     </div>
