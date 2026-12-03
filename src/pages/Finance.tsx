@@ -1,38 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Banknote, Building2, CalendarClock, Package, Plus, Receipt, Scale, Users, Wallet,
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Banknote, Building2, CalendarClock, Plus, Receipt, Scale, Users, Wallet,
 } from 'lucide-react'
 import {
   Alert, Badge, Button, ClickCard, ClickRow, Empty, Field, Input, Kpi, Loading, PageHeader, Panel, Select, Table, Tabs, Td, Th,
 } from '../components/ui'
-import { Dialog, ReasonDialog, useNotice } from '../components/notices'
-import { ApiError, post } from '../lib/api'
+import { Dialog, ReasonDialog } from '../components/notices'
 import { formatDate, type Tone } from '../lib/format'
 import { useApi } from '../lib/useApi'
+import Stock from './finance/Stock'
+import { Bars, CATEGORY, METHOD, brl, currentMonth, monthLabel, num, shortMonth, useSave, type Row } from './finance/shared'
 
-type Row = Record<string, unknown>
 type Tab = 'geral' | 'contas' | 'precos' | 'materiais' | 'folha'
-type Errors = Record<string, string>
-
-const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-const brl = (v: unknown) => BRL.format(Number(v ?? 0))
-const num = (v: unknown) => Number(v ?? 0)
-const currentMonth = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7)
-const monthLabel = (m: string) => {
-  const [y, mo] = m.split('-').map(Number)
-  return new Date(y, mo - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
-}
-const shortMonth = (m: string) => {
-  const [y, mo] = m.split('-').map(Number)
-  return new Date(y, mo - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-}
-
-const CATEGORY: Record<string, string> = {
-  consulta: 'Consultas', exame: 'Exames', vacina: 'Vacinas', convenio: 'Convênio', folha: 'Folha e repasses', material: 'Materiais',
-  fornecedor: 'Fornecedores', imposto: 'Impostos', aluguel: 'Aluguel', servico: 'Serviços', outro: 'Outros',
-}
-const METHOD: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro', boleto: 'Boleto', transferencia: 'Transferência' }
+/** Filters and paging of every tab: cleared when the tab changes. */
+const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'ordem', 'pagina', 'por_pagina']
 const PRICE_TYPE: Record<string, string> = { consulta: 'Consultas', exame: 'Exames', vacina: 'Vacinas' }
 
 function entryStatus(e: Row): [string, Tone] {
@@ -41,32 +23,6 @@ function entryStatus(e: Row): [string, Tone] {
   if (e.vencido) return ['Vencido', 'negative']
   return ['Em aberto', 'warning']
 }
-
-function useSave(onDone: () => void) {
-  const notify = useNotice()
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-  async function run(path: string, body: Record<string, unknown>) {
-    setSaving(true)
-    setErrors({})
-    try {
-      const r = await post<{ id: number }>(path, body)
-      notify(r.message ?? 'Salvo.')
-      onDone()
-      return true
-    } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.details) setErrors(err.details as Errors)
-        notify(err.message, false)
-      }
-      return false
-    } finally {
-      setSaving(false)
-    }
-  }
-  return { errors, saving, run, setErrors }
-}
-
 export default function Finance() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('aba') as Tab) || 'geral'
@@ -86,15 +42,15 @@ export default function Finance() {
             <Input type="month" value={month} max={currentMonth()} onChange={(e) => e.target.value && go({ competencia: e.target.value })} className="w-48" />
           </label>
         )} />
-      <Tabs<Tab> current={tab} onChange={(t) => go({ aba: t === 'geral' ? '' : t, status: '', tipo: '' })} tabs={[
+      <Tabs<Tab> current={tab} onChange={(t) => go({ aba: t === 'geral' ? '' : t, ...Object.fromEntries(TAB_PARAMS.map((k) => [k, ''])) })} tabs={[
         { id: 'geral', label: 'Visão geral' }, { id: 'contas', label: 'Contas a receber e a pagar' }, { id: 'precos', label: 'Preços e convênios' },
-        { id: 'materiais', label: 'Materiais e custos' }, { id: 'folha', label: 'Folha e repasses' },
+        { id: 'materiais', label: 'Estoque e materiais' }, { id: 'folha', label: 'Folha e repasses' },
       ]} />
       <div className="mt-4">
         {tab === 'geral' && <Overview month={month} go={go} />}
         {tab === 'contas' && <Entries month={month} params={params} go={go} />}
         {tab === 'precos' && <Prices />}
-        {tab === 'materiais' && <Materials month={month} />}
+        {tab === 'materiais' && <Stock month={month} />}
         {tab === 'folha' && <Payroll month={month} />}
       </div>
     </>
@@ -201,22 +157,6 @@ function SeriesChart({ series, current, onPick }: { series: Row[]; current: stri
         <span className="ml-auto">Clique num mês para abrir a competência</span>
       </p>
     </div>
-  )
-}
-
-function Bars({ rows, tone = 'bg-brand-500' }: { rows: { label: string; value: number; note?: string }[]; tone?: string }) {
-  if (!rows.length) return <Empty>Sem lançamentos na competência.</Empty>
-  const max = Math.max(1, ...rows.map((r) => r.value))
-  return (
-    <ul className="space-y-3">
-      {rows.map((r) => (
-        <li key={r.label} className="text-[13px]">
-          <div className="flex justify-between gap-2"><span>{r.label}</span><span className="num font-medium">{brl(r.value)}</span></div>
-          <div className="mt-1 h-2 rounded-full bg-raised"><div className={`h-2 rounded-full ${tone}`} style={{ width: `${(r.value / max) * 100}%` }} /></div>
-          {r.note && <p className="mt-0.5 text-[12px] text-muted">{r.note}</p>}
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -515,103 +455,6 @@ function InsurerDialog({ insurer, onClose, onDone }: { insurer: Row | 'novo' | n
         <Field label="Prazo de repasse (dias)" name="prazo_pagamento_dias" error={errors.prazo_pagamento_dias}><Input value={String(f.prazo_pagamento_dias)} onChange={set('prazo_pagamento_dias')} inputMode="numeric" /></Field>
         <label className="flex items-center gap-2 self-end pb-2 text-[13px]"><input type="checkbox" checked={!!f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} />Ativo (aceito em novos atendimentos)</label>
         <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" onClick={onClose}>Voltar</Button><Button type="submit" variant="primario" loading={saving}>Salvar</Button></div>
-      </form>
-    </Dialog>
-  )
-}
-
-// ---- Materiais ---------------------------------------------------------------------------
-
-function Materials({ month }: { month: string }) {
-  const { data, loading, error, reload } = useApi<Row>('api/finance/materials', { competencia: month })
-  const [edit, setEdit] = useState<Row | 'novo' | null>(null)
-  const [usage, setUsage] = useState(false)
-  if (loading && !data) return <Loading variant="page" />
-  if (error || !data) return <Empty>{error?.message ?? 'Sem dados.'}</Empty>
-  const materials = data.materiais as Row[]
-  const total = materials.reduce((s, m) => s + num(m.custo_usado), 0)
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Kpi label="Custo de materiais no mês" value={brl(total)} icon={Package} highlight />
-        <Kpi label="Itens cadastrados" value={materials.filter((m) => m.ativo).length} note={`${materials.filter((m) => !m.ativo).length} inativo(s)`} />
-        <Kpi label="Profissionais com consumo" value={(data.por_profissional as Row[]).length} />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <Panel noPadding title="Materiais" meta={`uso em ${monthLabel(month)}`}
-          actions={<div className="flex gap-2"><Button small onClick={() => setUsage(true)}>Registrar consumo</Button><Button small variant="primario" icon={Plus} onClick={() => setEdit('novo')}>Novo material</Button></div>}>
-          <Table header={<><Th>Material</Th><Th className="text-right">Custo unit.</Th><Th className="text-right">Usado</Th><Th className="text-right">Custo no mês</Th></>}>
-            {materials.map((m) => (
-              <ClickRow key={String(m.id_material)} onOpen={() => setEdit(m)} title="Editar material" className={m.ativo ? '' : 'opacity-60'}>
-                <Td>{String(m.nome)}<span className="block text-[12px] text-muted">{String(m.categoria)} · {String(m.unidade)}{!m.ativo && ' · inativo'}</span></Td>
-                <Td className="num text-right">{brl(m.custo_unitario)}</Td>
-                <Td className="num text-right">{num(m.quantidade_usada).toLocaleString('pt-BR')}</Td>
-                <Td className="num text-right font-medium">{brl(m.custo_usado)}</Td>
-              </ClickRow>
-            ))}
-          </Table>
-        </Panel>
-        <div className="space-y-4">
-          <Panel title="Custo por profissional">
-            {!(data.por_profissional as Row[]).length ? <Empty>Sem consumo no mês.</Empty> : (
-              <Bars rows={(data.por_profissional as Row[]).map((r) => ({ label: String(r.nome), value: num(r.custo), note: `${num(r.atendimentos)} atendimento(s)` }))} />
-            )}
-          </Panel>
-          <Panel title="Custo por setor">
-            <Bars tone="bg-amber-400" rows={(data.por_setor as Row[]).map((r) => ({ label: String(r.setor), value: num(r.custo) }))} />
-          </Panel>
-        </div>
-      </div>
-      <MaterialDialog material={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload() }} />
-      <UsageDialog open={usage} materials={materials.filter((m) => m.ativo)} onClose={() => setUsage(false)} onDone={() => { setUsage(false); reload() }} />
-    </div>
-  )
-}
-
-function MaterialDialog({ material, onClose, onDone }: { material: Row | 'novo' | null; onClose: () => void; onDone: () => void }) {
-  const { errors, saving, run } = useSave(onDone)
-  const [f, setF] = useState<Record<string, string | boolean>>({})
-  const [key, setKey] = useState<unknown>(null)
-  if (material !== key) {
-    setKey(material)
-    const m = material && material !== 'novo' ? material : null
-    setF({ nome: String(m?.nome ?? ''), categoria: String(m?.categoria ?? 'Consumo'), unidade: String(m?.unidade ?? 'un'), custo_unitario: String(m?.custo_unitario ?? ''), ativo: m ? !!m.ativo : true })
-  }
-  if (!material) return null
-  const isNew = material === 'novo'
-  const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  return (
-    <Dialog open onClose={onClose} title={isNew ? 'Novo material' : String(material.nome)}>
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(isNew ? 'api/finance/materials' : `api/finance/materials/${material.id_material}`, f) }}>
-        <Field label="Nome" name="nome" required error={errors.nome} className="sm:col-span-2"><Input value={String(f.nome)} onChange={set('nome')} /></Field>
-        <Field label="Categoria" name="categoria" error={errors.categoria}><Input value={String(f.categoria)} onChange={set('categoria')} list="mat-cat" />
-          <datalist id="mat-cat">{['Consumo', 'Curativo', 'Medicamento', 'EPI', 'Exame', 'Cirúrgico'].map((c) => <option key={c} value={c} />)}</datalist></Field>
-        <Field label="Unidade" name="unidade" error={errors.unidade}><Input value={String(f.unidade)} onChange={set('unidade')} /></Field>
-        <Field label="Custo unitário (R$)" name="custo_unitario" required error={errors.custo_unitario} help="Novo custo vale para os próximos usos"><Input inputMode="decimal" value={String(f.custo_unitario)} onChange={set('custo_unitario')} /></Field>
-        <label className="flex items-center gap-2 self-end pb-2 text-[13px]"><input type="checkbox" checked={!!f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} />Ativo</label>
-        <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" onClick={onClose}>Voltar</Button><Button type="submit" variant="primario" loading={saving}>Salvar</Button></div>
-      </form>
-    </Dialog>
-  )
-}
-
-function UsageDialog({ open, materials, onClose, onDone }: { open: boolean; materials: Row[]; onClose: () => void; onDone: () => void }) {
-  const { errors, saving, run } = useSave(onDone)
-  const { data: staff } = useApi<{ profissionais: Row[] }>(open ? 'api/finance/staff' : null)
-  const [f, setF] = useState({ id_material: '', quantidade: '1', id_profissional: '', setor: 'Ambulatório' })
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  return (
-    <Dialog open={open} onClose={onClose} title="Registrar consumo de material">
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run('api/finance/materials/usage', f) }}>
-        <Field label="Material" name="id_material" required error={errors.id_material} className="sm:col-span-2">
-          <Select value={f.id_material} onChange={set('id_material')}><option value="">Escolha…</option>
-            {materials.map((m) => <option key={String(m.id_material)} value={String(m.id_material)}>{String(m.nome)} · {brl(m.custo_unitario)}/{String(m.unidade)}</option>)}</Select></Field>
-        <Field label="Quantidade" name="quantidade" required error={errors.quantidade}><Input inputMode="decimal" value={f.quantidade} onChange={set('quantidade')} /></Field>
-        <Field label="Setor" name="setor" error={errors.setor}><Input value={f.setor} onChange={set('setor')} /></Field>
-        <Field label="Profissional (opcional)" name="id_profissional" error={errors.id_profissional} className="sm:col-span-2">
-          <Select value={f.id_profissional} onChange={set('id_profissional')}><option value="">Não informado</option>
-            {(staff?.profissionais ?? []).filter((p) => p.ativo).map((p) => <option key={String(p.id_profissional)} value={String(p.id_profissional)}>{String(p.nome)}</option>)}</Select></Field>
-        <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" onClick={onClose}>Voltar</Button><Button type="submit" variant="primario" loading={saving}>Registrar</Button></div>
       </form>
     </Dialog>
   )

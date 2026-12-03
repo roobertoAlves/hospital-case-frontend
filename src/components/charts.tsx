@@ -1,0 +1,99 @@
+/** Small dependency-free charts (SVG and CSS) used by the finance screens. */
+
+export interface Column { label: string; value: number; projected?: boolean; title?: string }
+
+/** Vertical bars; projected bars are hatched so a forecast never looks like recorded data. */
+export function ColumnChart({ data, height = 'h-44', format = (v: number) => v.toLocaleString('pt-BR'), legend }: {
+  data: Column[]; height?: string; format?: (v: number) => string; legend?: { real: string; projected?: string }
+}) {
+  const max = Math.max(1, ...data.map((d) => d.value))
+  return (
+    <div>
+      <div className={`flex ${height} items-end gap-1.5`}>
+        {data.map((d, i) => (
+          <div key={i} className="group relative flex h-full flex-1 flex-col justify-end" title={d.title ?? `${d.label}: ${format(d.value)}`}>
+            <span
+              className={`w-full rounded-t transition ${d.projected
+                ? 'border border-dashed border-brand-500 bg-[repeating-linear-gradient(135deg,var(--color-brand-100)_0_4px,transparent_4px_8px)]'
+                : 'bg-brand-500 group-hover:bg-brand-600'}`}
+              style={{ height: `${Math.max(2, (d.value / max) * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-1.5">
+        {data.map((d, i) => (
+          <span key={i} className={`flex-1 truncate text-center text-[11px] ${d.projected ? 'text-brand-600' : 'text-muted'}`}>{d.label}</span>
+        ))}
+      </div>
+      {legend && (
+        <p className="mt-3 flex flex-wrap gap-4 text-[12px] text-muted">
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-brand-500" />{legend.real}</span>
+          {legend.projected && <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-dashed border-brand-500 bg-brand-100" />{legend.projected}</span>}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export interface RefLine { value: number; label: string; color: string }
+
+/** Line over time with horizontal reference lines (e.g. reorder point, safety stock). */
+export function LineChart({ points, refs = [], format = (v: number) => v.toLocaleString('pt-BR'), marker }: {
+  points: { label: string; value: number }[]; refs?: RefLine[]; format?: (v: number) => string; marker?: { index: number; label: string }
+}) {
+  const W = 600
+  const H = 180
+  const pad = { l: 44, r: 12, t: 12, b: 24 }
+  const max = Math.max(1, ...points.map((p) => p.value), ...refs.map((r) => r.value)) * 1.08
+  const x = (i: number) => pad.l + (i / Math.max(1, points.length - 1)) * (W - pad.l - pad.r)
+  const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b)
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
+  const area = `${path} L${x(points.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`
+  const ticks = [0, 0.5, 1].map((f) => max * f / 1.08)
+  const step = Math.max(1, Math.ceil(points.length / 6))
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Gráfico">
+      {ticks.map((t, i) => (
+        <g key={i}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--color-rule)" />
+          <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--color-faint)">{format(t)}</text>
+        </g>
+      ))}
+      <path d={area} fill="var(--color-brand-100)" opacity="0.6" />
+      <path d={path} fill="none" stroke="var(--color-brand-500)" strokeWidth="2" />
+      {refs.map((r) => (
+        <g key={r.label}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(r.value)} y2={y(r.value)} stroke={r.color} strokeDasharray="5 4" strokeWidth="1.5" />
+          <text x={W - pad.r} y={y(r.value) - 4} textAnchor="end" fontSize="10" fill={r.color}>{r.label}</text>
+        </g>
+      ))}
+      {marker && marker.index >= 0 && marker.index < points.length && (
+        <g>
+          <line x1={x(marker.index)} x2={x(marker.index)} y1={pad.t} y2={H - pad.b} stroke="var(--color-negative)" strokeWidth="1.5" />
+          <text x={x(marker.index) + 4} y={pad.t + 10} fontSize="10" fill="var(--color-negative)">{marker.label}</text>
+        </g>
+      )}
+      {points.map((p, i) => i % step === 0 || i === points.length - 1 ? (
+        <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="var(--color-faint)">{p.label}</text>
+      ) : null)}
+    </svg>
+  )
+}
+
+/** Horizontal fill showing how many days the stock lasts against the replenishment lead time. */
+export function CoverageBar({ days, lead, target }: { days: number | null; lead: number; target: number }) {
+  if (days === null) return <span className="text-[12px] text-faint">sem consumo</span>
+  const scale = Math.max(target + lead, 1)
+  const pct = Math.min(100, (days / scale) * 100)
+  const leadPct = Math.min(100, (lead / scale) * 100)
+  const tone = days < lead ? 'bg-negative' : days < lead + 7 ? 'bg-amber-500' : 'bg-positive'
+  return (
+    <div className="w-28">
+      <div className="relative h-1.5 rounded-full bg-raised">
+        <div className={`h-1.5 rounded-full ${tone}`} style={{ width: `${pct}%` }} />
+        <span className="absolute -top-0.5 h-2.5 w-px bg-ink/50" style={{ left: `${leadPct}%` }} title={`Prazo de reposição: ${lead} dias`} />
+      </div>
+      <span className="num mt-0.5 block text-[12px] text-muted">{days >= 999 ? '999+' : Math.floor(days)} dia(s)</span>
+    </div>
+  )
+}

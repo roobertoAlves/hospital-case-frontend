@@ -31,7 +31,7 @@ export const MENU: ItemMenu[] = [
   { section: 'Financeiro', label: 'Visão geral', to: '/financeiro', permission: 'financeiro.view', icon: Wallet, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Contas a receber e pagar', to: '/financeiro?aba=contas', permission: 'financeiro.lancamentos', icon: Receipt, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Preços e convênios', to: '/financeiro?aba=precos', permission: 'financeiro.precos', icon: Building2, groups: ['financeiro'], strict: true },
-  { section: 'Financeiro', label: 'Materiais e custos', to: '/financeiro?aba=materiais', permission: 'financeiro.materiais', icon: Package, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Estoque e materiais', to: '/financeiro?aba=materiais', permission: 'financeiro.materiais', icon: Package, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Folha e repasses', to: '/financeiro?aba=folha', permission: 'financeiro.folha', icon: Banknote, groups: ['financeiro'], strict: true },
   { section: 'Conta', label: 'Equipe', to: '/equipe', permission: null, icon: UsersRound, groups: ['gerente'], strict: true },
   { section: 'Conta', label: 'Chamados de suporte', to: '/chamados', permission: null, icon: LifeBuoy },

@@ -38,6 +38,7 @@ const Profile = lazy(() => import('./pages/Profile'))
 const Team = lazy(() => import('./pages/Team'))
 const ExamReports = lazy(() => import('./pages/ExamReports'))
 const Finance = lazy(() => import('./pages/Finance'))
+const FinancePrint = lazy(() => import('./pages/FinancePrint'))
 const Home = lazy(() => import('./pages/public/Home'))
 const Catalog = lazy(() => import('./pages/public/Catalog'))
 const SignUp = lazy(() => import('./pages/public/SignUp'))
@@ -137,6 +138,7 @@ const router = createBrowserRouter([
   },
   { path: '/receitas/:id', element: <Protected>{page(<PrescriptionPrint />)}</Protected> },
   { path: '/atestados/:id', element: <Protected>{page(<CertificatePrint />)}</Protected> },
+  { path: '/financeiro/imprimir/:doc/:id?', element: <Protected>{page(<FinancePrint />)}</Protected> },
 ])
 
 function WakeNotice() {
