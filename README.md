@@ -14,6 +14,10 @@ Asclepius.
 | `/`, `/servicos/...`, `/cadastro` | Anyone, no login | Public site: specialties and doctors, exams (preparation, whether a medical order is required), vaccines and patient sign-up |
 | `/minha-saude/...` | Patients | Book, confirm, reschedule and cancel appointments; exams with an attached medical order; vaccines and vaccination card; prescriptions |
 | `/painel` and the other staff screens | Reception, nursing, doctors, administrator | Patients, appointment and exam schedules, medical order review, vaccination room, triage, encounters, professionals, specialties, users and permissions, audit log |
+| `/financeiro?aba=...` | Finance | Overview, receivables and payables (paged, CSV), cash forecast, prices, stock with restock forecast, purchasing and suppliers, payroll with PDF statements |
+| `/solicitar-materiais` | Doctors, nursing | Ask Finance for missing materials or materials for a surgery, and follow the answer |
+| `/fornecedor` | Suppliers | Supplier portal: accept, refuse or counter-offer orders and chat with the clinic |
+| `/verificar/:codigo` | Anyone, no login | Check a prescription, certificate, referral or exam report by its code or QR |
 | `/chamados`, `/perfil`, `/equipe` | Every staff user (team overview: manager group) | Framework examples: support tickets, profile with photo and Base64 file upload, team overview |
 
 After login each person lands in their own area. Patients never see staff screens, and staff
