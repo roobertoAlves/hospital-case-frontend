@@ -14,12 +14,13 @@ import { formatDate, type Tone } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import CashFlow from './finance/CashFlow'
 import Payroll from './finance/Payroll'
+import Purchasing from './finance/Purchasing'
 import Stock from './finance/Stock'
 import { Bars, CATEGORY, Chip, METHOD, brl, currentMonth, monthLabel, num, shortMonth, useSave, type Row } from './finance/shared'
 
-type Tab = 'geral' | 'contas' | 'caixa' | 'precos' | 'materiais' | 'folha'
+type Tab = 'geral' | 'contas' | 'caixa' | 'precos' | 'materiais' | 'compras' | 'folha'
 /** Filters and paging of every tab: cleared when the tab changes. */
-const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'vinculo', 'ordem', 'pagina', 'por_pagina', 'saldo']
+const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'vinculo', 'ordem', 'pagina', 'por_pagina', 'saldo', 'ver', 'urgencia']
 const PRICE_TYPE: Record<string, string> = { consulta: 'Consultas', exame: 'Exames', vacina: 'Vacinas' }
 
 function entryStatus(e: Row): [string, Tone] {
@@ -42,14 +43,14 @@ export default function Finance() {
     <>
       <PageHeader title="Financeiro"
         subtitle="Faturamento, contas a receber e a pagar, preços por convênio, custo de materiais e folha. Sem acesso a dados clínicos."
-        actions={tab !== 'precos' && tab !== 'caixa' && (
+        actions={tab !== 'precos' && tab !== 'caixa' && tab !== 'compras' && (
           <label className="flex items-center gap-2 text-[13px] text-muted">Competência
             <Input type="month" value={month} max={currentMonth()} onChange={(e) => e.target.value && go({ competencia: e.target.value })} className="w-48" />
           </label>
         )} />
       <Tabs<Tab> current={tab} onChange={(t) => go({ aba: t === 'geral' ? '' : t, ...Object.fromEntries(TAB_PARAMS.map((k) => [k, ''])) })} tabs={[
         { id: 'geral', label: 'Visão geral' }, { id: 'contas', label: 'Contas a receber e a pagar' }, { id: 'caixa', label: 'Previsão de caixa' }, { id: 'precos', label: 'Preços e convênios' },
-        { id: 'materiais', label: 'Estoque e materiais' }, { id: 'folha', label: 'Folha e repasses' },
+        { id: 'materiais', label: 'Estoque e materiais' }, { id: 'compras', label: 'Compras e fornecedores' }, { id: 'folha', label: 'Folha e repasses' },
       ]} />
       <div className="mt-4">
         {tab === 'geral' && <Overview month={month} go={go} />}
@@ -57,6 +58,7 @@ export default function Finance() {
         {tab === 'caixa' && <CashFlow />}
         {tab === 'precos' && <Prices />}
         {tab === 'materiais' && <Stock month={month} />}
+        {tab === 'compras' && <Purchasing />}
         {tab === 'folha' && <Payroll month={month} />}
       </div>
     </>

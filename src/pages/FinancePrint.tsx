@@ -5,6 +5,8 @@ import { LogoMark } from '../components/Logo'
 import { Button, Empty, Loading } from '../components/ui'
 import { formatDate } from '../lib/format'
 import { useApi } from '../lib/useApi'
+import { orderStatus } from './finance/OrderParts'
+import { cnpj } from './finance/Purchasing'
 import { situation } from './finance/Stock'
 import { brl, monthLabel, num, qty, type Row } from './finance/shared'
 
@@ -18,6 +20,7 @@ export default function FinancePrint() {
   if (doc === 'compras') return <PurchaseOrder />
   if (doc === 'folha') return <PayrollReport month={params.get('competencia') ?? ''} />
   if (doc === 'holerite' && id) return <PayStatement id={id} />
+  if (doc === 'pedido' && id) return <SupplierOrder id={id} />
   return <div className="p-8"><Empty>Documento não encontrado.</Empty></div>
 }
 
@@ -171,6 +174,31 @@ function PayStatement({ id }: { id: string }) {
       )}
       {data.fgts !== undefined && num(data.fgts) > 0 && <p className="mt-4 text-[12px] text-muted">FGTS do mês (depositado pela clínica, não descontado): <strong>{brl(data.fgts)}</strong></p>}
       <Signatures left="Asklep · Financeiro" right={`${String(f.profissional)} · ciente`} />
+    </Sheet>
+  )
+}
+
+/** Purchase order sent to a supplier, with the negotiated prices. */
+function SupplierOrder({ id }: { id: string }) {
+  const { data, loading, error } = useApi<Row>(`api/purchasing/orders/${id}`)
+  if (loading && !data) return <div className="p-8"><Loading variant="document" /></div>
+  if (error || !data) return <div className="p-8"><Empty>{error?.message ?? 'Sem dados.'}</Empty></div>
+  const items = (data.itens_lista as Row[]) ?? []
+  return (
+    <Sheet title="Pedido de compra" number={`Nº ${id} · ${orderStatus(data.status)[0]}`}
+      subtitle={`Fornecedor: ${String(data.razao_social)} · CNPJ ${cnpj(data.cnpj)} · ${String(data.fornecedor_email)}`}>
+      <dl className="mb-4 grid grid-cols-3 gap-2 text-[12px]">
+        <div><dt className="text-muted">Emitido</dt><dd>{formatDate(data.criado_em)}{data.criado_por ? ` por ${String(data.criado_por)}` : ''}</dd></div>
+        <div><dt className="text-muted">Entrega</dt><dd>{num(data.prazo_entrega_dias)} dia(s){data.entrega_prevista ? ` · previsão ${formatDate(data.entrega_prevista)}` : ' após o aceite'}</dd></div>
+        <div><dt className="text-muted">Pagamento</dt><dd>{num(data.prazo_pagamento_dias)} dias após o recebimento</dd></div>
+      </dl>
+      <PrintTable head={['Material', 'Categoria', 'Quantidade', 'Preço unit.', 'Total']}
+        rows={items.map((i) => [String(i.nome), String(i.categoria ?? ''), `${qty(i.quantidade, 2)} ${String(i.unidade)}`, brl(i.preco_unitario), brl(i.subtotal)])}
+        foot={['Total', '', `${items.length} item(ns)`, '', brl(data.valor_total)]} />
+      {data.observacoes ? <p className="mt-4">Observações: {String(data.observacoes)}</p> : null}
+      <p className="mt-4 text-[11px] text-muted">Pedido intermediado pela plataforma Asklep. A taxa de intermediação ({qty(data.taxa_pct, 2)}%) é cobrada do fornecedor e não altera o valor a pagar pela clínica.
+        Entrega com nota fiscal, lote e validade de cada item.</p>
+      <Signatures left="Comprador (Financeiro)" right="Fornecedor" />
     </Sheet>
   )
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from 'react-router'
 import { Layout } from './components/Layout'
 import { PatientLayout } from './components/PatientLayout'
+import { SupplierLayout } from './components/SupplierLayout'
 import { PublicLayout } from './components/PublicLayout'
 import { AppShellSkeleton, PortalSkeleton, PublicSkeleton, Loading, Empty } from './components/ui'
 import { onWaking } from './lib/api'
@@ -48,8 +49,11 @@ const MyExams = lazy(() => import('./pages/patient/MyExams'))
 const MyVaccines = lazy(() => import('./pages/patient/MyVaccines'))
 const MyPrescriptions = lazy(() => import('./pages/patient/MyPrescriptions'))
 const MyDocuments = lazy(() => import('./pages/patient/MyDocuments'))
+const MaterialRequests = lazy(() => import('./pages/MaterialRequests'))
+const SupplierPortal = lazy(() => import('./pages/supplier/SupplierPortal'))
 
 export const isPatient = (u: User | null) => !!u && u.groups.includes('paciente')
+export const isSupplier = (u: User | null) => !!u && u.groups.includes('fornecedor')
 
 function Protected({ children }: { children: ReactNode }) {
   const { loading, user } = useSession()
@@ -58,6 +62,16 @@ function Protected({ children }: { children: ReactNode }) {
   if (!user) return <Navigate to="/login" replace state={{ de: local.pathname }} />
   if (user.primeiro_acesso) return <Navigate to="/trocar-senha" replace />
   if (isPatient(user)) return <Navigate to="/minha-saude" replace />
+  if (isSupplier(user)) return <Navigate to="/fornecedor" replace />
+  return <>{children}</>
+}
+
+function SupplierOnly({ children }: { children: ReactNode }) {
+  const { loading, user } = useSession()
+  if (loading) return <PortalSkeleton />
+  if (!user) return <Navigate to="/login" replace />
+  if (user.primeiro_acesso) return <Navigate to="/trocar-senha" replace />
+  if (!isSupplier(user)) return <Navigate to={homeFor(user.groups)} replace />
   return <>{children}</>
 }
 
@@ -98,6 +112,7 @@ const router = createBrowserRouter([
       { path: 'documentos', element: page(<MyDocuments />) },
     ],
   },
+  { path: '/fornecedor', element: <SupplierOnly><SupplierLayout /></SupplierOnly>, children: [{ index: true, element: page(<SupplierPortal />) }] },
   { path: '/minha-saude/receitas/:id', element: <PatientOnly>{page(<PrescriptionPrint portal />)}</PatientOnly> },
   { path: '/minha-saude/atestados/:id', element: <PatientOnly>{page(<CertificatePrint portal />)}</PatientOnly> },
   {
@@ -133,6 +148,7 @@ const router = createBrowserRouter([
       { path: 'equipe', element: page(<Team />) },
       { path: 'laudos', element: page(<ExamReports />) },
       { path: 'financeiro', element: page(<Finance />) },
+      { path: 'solicitar-materiais', element: page(<MaterialRequests />) },
       { path: '*', element: <Empty>Página não encontrada.</Empty> },
     ],
   },
