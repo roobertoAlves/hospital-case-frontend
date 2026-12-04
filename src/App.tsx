@@ -43,6 +43,7 @@ const FinancePrint = lazy(() => import('./pages/FinancePrint'))
 const Home = lazy(() => import('./pages/public/Home'))
 const Catalog = lazy(() => import('./pages/public/Catalog'))
 const SignUp = lazy(() => import('./pages/public/SignUp'))
+const Verify = lazy(() => import('./pages/public/Verify'))
 const MyHealth = lazy(() => import('./pages/patient/MyHealth'))
 const MyAppointments = lazy(() => import('./pages/patient/MyAppointments'))
 const MyExams = lazy(() => import('./pages/patient/MyExams'))
@@ -96,6 +97,7 @@ const router = createBrowserRouter([
   { path: '/', element: <Root /> },
   { path: '/servicos/:aba', element: <PublicLayout>{page(<Catalog />)}</PublicLayout> },
   { path: '/cadastro', element: page(<SignUp />) },
+  { path: '/verificar/:codigo?', element: <PublicLayout>{page(<Verify />)}</PublicLayout> },
   { path: '/login', element: <Login /> },
   { path: '/recuperar-senha', element: <ForgotPassword /> },
   { path: '/redefinir-senha', element: <ResetPassword /> },

@@ -28,6 +28,7 @@ export default function MyDocuments() {
                     </div>
                     <p className="mt-1 text-[13px] text-muted">{String(r.motivo)}</p>
                     <p className="text-[12px] text-faint">{String(r.medico)} · {formatDate(r.emitido_em)}{r.agendada_para ? ` · consulta em ${formatDate(r.agendada_para)}` : ''}</p>
+                    {r.codigo_verificacao ? <p className="text-[12px] text-faint">Código de verificação: <a className="num text-brand-700 underline" href={`/verificar/${String(r.codigo_verificacao)}`} target="_blank" rel="noreferrer">{String(r.codigo_verificacao)}</a></p> : null}
                     {r.status === 'emitido' && <div className="mt-2"><ButtonLink small variant="primario" icon={CalendarPlus} to={`/minha-saude/consultas?especialidade=${r.id_especialidade}`}>Agendar {String(r.especialidade)}</ButtonLink></div>}
                   </li>
                 )

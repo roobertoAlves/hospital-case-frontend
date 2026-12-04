@@ -1,3 +1,4 @@
+import { VerifyStamp } from './VerifyStamp'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, FileText, Lock, Unlock, ZoomIn } from 'lucide-react'
 import { Badge, Button, Empty } from './ui'
@@ -113,6 +114,12 @@ export function ExamResultList({ results, portal = false, canRelease = false, on
               <p className="mt-1 whitespace-pre-wrap">{String(r.laudo)}</p>
             </details>
             <Attachments files={(r.anexos as Row[]) ?? []} base={base} />
+            {r.codigo_verificacao ? (
+              <details className="mt-1 text-[12px] text-faint">
+                <summary className="cursor-pointer">Código de verificação: <span className="num">{String(r.codigo_verificacao)}</span></summary>
+                <div className="mt-2"><VerifyStamp code={r.codigo_verificacao} compact /></div>
+              </details>
+            ) : null}
           </li>
         )
       })}
