@@ -1,6 +1,6 @@
 import {
   Banknote, Building2, CalendarDays, CalendarPlus, FileCheck, Package, Receipt, Wallet, Syringe, ClipboardList, FileText, FlaskConical, HeartPulse, House, IdCard, KeyRound, ListChecks,
-  LifeBuoy, ScanLine, Search, ShieldCheck, Siren, Stethoscope, TestTubes, UserCircle, UserPlus, Users, UsersRound, type LucideIcon,
+  LifeBuoy, ScanLine, Search, ShieldCheck, Siren, Stethoscope, TestTubes, TrendingUp, UserCircle, UserPlus, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 
 export interface ItemMenu {
@@ -30,6 +30,7 @@ export const MENU: ItemMenu[] = [
   { section: 'Administração', label: 'Auditoria', to: '/auditoria', permission: 'auditoria.view', icon: FileText },
   { section: 'Financeiro', label: 'Visão geral', to: '/financeiro', permission: 'financeiro.view', icon: Wallet, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Contas a receber e pagar', to: '/financeiro?aba=contas', permission: 'financeiro.lancamentos', icon: Receipt, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Previsão de caixa', to: '/financeiro?aba=caixa', permission: 'financeiro.view', icon: TrendingUp, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Preços e convênios', to: '/financeiro?aba=precos', permission: 'financeiro.precos', icon: Building2, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Estoque e materiais', to: '/financeiro?aba=materiais', permission: 'financeiro.materiais', icon: Package, groups: ['financeiro'], strict: true },
   { section: 'Financeiro', label: 'Folha e repasses', to: '/financeiro?aba=folha', permission: 'financeiro.folha', icon: Banknote, groups: ['financeiro'], strict: true },

@@ -1,21 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Banknote, Building2, CalendarClock, Plus, Receipt, Scale, Users, Wallet,
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Banknote, Building2, CalendarClock, Download, Plus, Receipt, Scale, Search, Users, Wallet,
 } from 'lucide-react'
 import {
   Alert, Badge, Button, ClickCard, ClickRow, Empty, Field, Input, Kpi, Loading, PageHeader, Panel, Select, Table, Tabs, Td, Th,
 } from '../components/ui'
 import { Dialog, ReasonDialog } from '../components/notices'
+import { Pager, type PageInfo } from '../components/Pager'
+import { get } from '../lib/api'
+import { downloadCsv } from '../lib/csv'
 import { formatDate, type Tone } from '../lib/format'
 import { useApi } from '../lib/useApi'
+import CashFlow from './finance/CashFlow'
 import Payroll from './finance/Payroll'
 import Stock from './finance/Stock'
-import { Bars, CATEGORY, METHOD, brl, currentMonth, monthLabel, num, shortMonth, useSave, type Row } from './finance/shared'
+import { Bars, CATEGORY, Chip, METHOD, brl, currentMonth, monthLabel, num, shortMonth, useSave, type Row } from './finance/shared'
 
-type Tab = 'geral' | 'contas' | 'precos' | 'materiais' | 'folha'
+type Tab = 'geral' | 'contas' | 'caixa' | 'precos' | 'materiais' | 'folha'
 /** Filters and paging of every tab: cleared when the tab changes. */
-const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'vinculo', 'ordem', 'pagina', 'por_pagina']
+const TAB_PARAMS = ['status', 'tipo', 'convenio', 'todas', 'q', 'categoria', 'situacao', 'vinculo', 'ordem', 'pagina', 'por_pagina', 'saldo']
 const PRICE_TYPE: Record<string, string> = { consulta: 'Consultas', exame: 'Exames', vacina: 'Vacinas' }
 
 function entryStatus(e: Row): [string, Tone] {
@@ -38,18 +42,19 @@ export default function Finance() {
     <>
       <PageHeader title="Financeiro"
         subtitle="Faturamento, contas a receber e a pagar, preços por convênio, custo de materiais e folha. Sem acesso a dados clínicos."
-        actions={tab !== 'precos' && (
+        actions={tab !== 'precos' && tab !== 'caixa' && (
           <label className="flex items-center gap-2 text-[13px] text-muted">Competência
             <Input type="month" value={month} max={currentMonth()} onChange={(e) => e.target.value && go({ competencia: e.target.value })} className="w-48" />
           </label>
         )} />
       <Tabs<Tab> current={tab} onChange={(t) => go({ aba: t === 'geral' ? '' : t, ...Object.fromEntries(TAB_PARAMS.map((k) => [k, ''])) })} tabs={[
-        { id: 'geral', label: 'Visão geral' }, { id: 'contas', label: 'Contas a receber e a pagar' }, { id: 'precos', label: 'Preços e convênios' },
+        { id: 'geral', label: 'Visão geral' }, { id: 'contas', label: 'Contas a receber e a pagar' }, { id: 'caixa', label: 'Previsão de caixa' }, { id: 'precos', label: 'Preços e convênios' },
         { id: 'materiais', label: 'Estoque e materiais' }, { id: 'folha', label: 'Folha e repasses' },
       ]} />
       <div className="mt-4">
         {tab === 'geral' && <Overview month={month} go={go} />}
         {tab === 'contas' && <Entries month={month} params={params} go={go} />}
+        {tab === 'caixa' && <CashFlow />}
         {tab === 'precos' && <Prices />}
         {tab === 'materiais' && <Stock month={month} />}
         {tab === 'folha' && <Payroll month={month} />}
@@ -168,44 +173,71 @@ function Entries({ month, params, go }: { month: string; params: URLSearchParams
   const status = params.get('status') ?? ''
   const insurer = params.get('convenio') ?? ''
   const allMonths = status === 'vencido' || params.get('todas') === '1'
-  const [q, setQ] = useState('')
-  const [search, setSearch] = useState('')
+  const search = params.get('q') ?? ''
+  const [q, setQ] = useState(search)
   const query = { tipo: type, status, competencia: allMonths ? '' : month, id_convenio: insurer, q: search }
-  const { data, loading, error, reload } = useApi<{ lancamentos: Row[] }>('api/finance/entries', query)
+  const paging = { pagina: params.get('pagina') ?? '1', por_pagina: params.get('por_pagina') ?? '20' }
+  const { data, loading, error, reload } = useApi<{ lista: PageInfo & { itens: Row[] }; totais: Row }>('api/finance/entries', { ...query, ...paging })
   const { data: ins } = useApi<{ convenios: Row[] }>('api/finance/insurers')
   const [open, setOpen] = useState<Row | null>(null)
   const [creating, setCreating] = useState(false)
-  const rows = data?.lancamentos ?? []
-  const totals = useMemo(() => {
-    let inn = 0, out = 0
-    rows.filter((r) => r.status !== 'cancelado').forEach((r) => (r.tipo === 'receber' ? (inn += num(r.valor)) : (out += num(r.valor))))
-    return { inn, out }
-  }, [rows])
+  const [exporting, setExporting] = useState(false)
+  const rows = data?.lista.itens ?? []
+  const t = data?.totais ?? {}
+  const filter = (next: Record<string, string>) => go({ ...next, pagina: '' })
+
+  async function exportCsv() {
+    setExporting(true)
+    try {
+      const all: Row[] = []
+      for (let p = 1; ; p++) {
+        const r = (await get<{ lista: PageInfo & { itens: Row[] } }>('api/finance/entries', { ...query, pagina: p, por_pagina: 100 })).data
+        all.push(...r.lista.itens)
+        if (p >= r.lista.paginas) break
+      }
+      downloadCsv(`lancamentos-${allMonths ? 'todos' : month}`, ['Tipo', 'Vencimento', 'Descrição', 'Categoria', 'Paciente', 'Convênio', 'Competência', 'Valor', 'Situação', 'Pago em', 'Valor pago', 'Forma'],
+        all.map((r) => [r.tipo === 'receber' ? 'Receber' : 'Pagar', formatDate(r.vencimento), String(r.descricao), CATEGORY[String(r.categoria)] ?? String(r.categoria),
+          r.paciente ? String(r.paciente) : '', r.convenio ? String(r.convenio) : '', String(r.competencia), num(r.valor), entryStatus(r)[0],
+          r.pago_em ? formatDate(r.pago_em) : '', r.valor_pago === null || r.valor_pago === undefined ? '' : num(r.valor_pago), METHOD[String(r.forma_pagamento)] ?? '']))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <>
       <Panel noPadding title={allMonths ? 'Todas as competências' : `Lançamentos de ${monthLabel(month)}`}
-        meta={`${rows.length} lançamento(s) · a receber ${brl(totals.inn)} · a pagar ${brl(totals.out)}`}
-        actions={<Button small variant="primario" icon={Plus} onClick={() => setCreating(true)}>Novo lançamento</Button>}>
-        <div className="flex flex-wrap items-end gap-2 border-b border-line p-3">
-          <Select value={type} onChange={(e) => go({ tipo: e.target.value })} className="w-40" aria-label="Tipo">
-            <option value="">Receber e pagar</option><option value="receber">A receber</option><option value="pagar">A pagar</option>
-          </Select>
-          <Select value={status} onChange={(e) => go({ status: e.target.value })} className="w-40" aria-label="Situação">
-            <option value="">Todas as situações</option><option value="aberto">Em aberto</option><option value="vencido">Vencidos</option>
-            <option value="pago">Pagos</option><option value="cancelado">Cancelados</option>
-          </Select>
-          <Select value={insurer} onChange={(e) => go({ convenio: e.target.value })} className="w-48" aria-label="Convênio">
-            <option value="">Todas as fontes</option>
-            {(ins?.convenios ?? []).map((c) => <option key={String(c.id_convenio)} value={String(c.id_convenio)}>{String(c.nome)}</option>)}
-          </Select>
-          <label className="flex items-center gap-1.5 text-[13px] text-muted">
-            <input type="checkbox" checked={allMonths} disabled={status === 'vencido'} onChange={(e) => go({ todas: e.target.checked ? '1' : '' })} />Todas as competências
-          </label>
-          <form className="ml-auto flex gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(q) }}>
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Descrição ou paciente" className="w-56" />
-            <Button small type="submit">Buscar</Button>
-          </form>
+        meta={data ? `${data.lista.total} lançamento(s) · a receber ${brl(t.receber)} · a pagar ${brl(t.pagar)} · saldo em aberto ${brl(t.saldo_aberto)}` : undefined}
+        actions={(
+          <div className="flex flex-wrap gap-2">
+            <Button small icon={Download} loading={exporting} onClick={exportCsv}>Exportar CSV</Button>
+            <Button small variant="primario" icon={Plus} onClick={() => setCreating(true)}>Novo lançamento</Button>
+          </div>
+        )}>
+        <div className="space-y-3 border-b border-line p-3">
+          <div className="flex flex-wrap gap-2">
+            <Chip active={!status} onClick={() => filter({ status: '' })}>Todas</Chip>
+            <Chip active={status === 'aberto'} onClick={() => filter({ status: 'aberto' })} tone="warning">Em aberto</Chip>
+            <Chip active={status === 'vencido'} onClick={() => filter({ status: 'vencido' })} tone="negative">Vencidos</Chip>
+            <Chip active={status === 'pago'} onClick={() => filter({ status: 'pago' })} tone="positive">Pagos</Chip>
+            <Chip active={status === 'cancelado'} onClick={() => filter({ status: 'cancelado' })} tone="neutral">Cancelados</Chip>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <Select value={type} onChange={(e) => filter({ tipo: e.target.value })} className="w-40" aria-label="Tipo">
+              <option value="">Receber e pagar</option><option value="receber">A receber</option><option value="pagar">A pagar</option>
+            </Select>
+            <Select value={insurer} onChange={(e) => filter({ convenio: e.target.value })} className="w-48" aria-label="Convênio">
+              <option value="">Todas as fontes</option>
+              {(ins?.convenios ?? []).map((c) => <option key={String(c.id_convenio)} value={String(c.id_convenio)}>{String(c.nome)}</option>)}
+            </Select>
+            <label className="flex items-center gap-1.5 text-[13px] text-muted">
+              <input type="checkbox" checked={allMonths} disabled={status === 'vencido'} onChange={(e) => filter({ todas: e.target.checked ? '1' : '' })} />Todas as competências
+            </label>
+            <form className="ml-auto flex gap-2" onSubmit={(e) => { e.preventDefault(); filter({ q }) }}>
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Descrição ou paciente" className="w-56" aria-label="Buscar lançamento" />
+              <Button small type="submit" icon={Search}>Buscar</Button>
+            </form>
+          </div>
         </div>
         {loading && !data ? <Loading variant="table" /> : error ? <div className="p-5"><Empty>{error.message}</Empty></div> : !rows.length ? (
           <div className="p-5"><Empty>Nenhum lançamento com esses filtros.</Empty></div>
@@ -230,6 +262,7 @@ function Entries({ month, params, go }: { month: string; params: URLSearchParams
             })}
           </Table>
         )}
+        {data && <Pager info={data.lista} label="lançamentos" onPage={(p) => go({ pagina: String(p) })} onPerPage={(n) => go({ por_pagina: String(n), pagina: '' })} />}
       </Panel>
       <EntryDialog entry={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); reload() }} />
       <NewEntryDialog open={creating} insurers={ins?.convenios ?? []} onClose={() => setCreating(false)} onDone={() => { setCreating(false); reload() }} />
@@ -273,7 +306,7 @@ function EntryDialog({ entry, onClose, onDone }: { entry: Row | null; onClose: (
               <p className="font-medium text-ink">{entry.tipo === 'receber' ? 'Registrar recebimento' : 'Registrar pagamento'}</p>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Data" name="pago_em" error={errors.pago_em}><Input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></Field>
-                <Field label="Valor" name="valor_pago" error={errors.valor_pago} help="Vazio = valor total">
+                <Field label="Valor" name="valor_pago" error={errors.valor_pago} help={payroll ? 'Valor total' : 'Vazio = total; menor = parcial, o resto fica em aberto'}>
                   <Input inputMode="decimal" value={amount} placeholder={String(entry.valor)} onChange={(e) => setAmount(e.target.value)} disabled={payroll} /></Field>
                 <Field label="Forma" name="forma_pagamento" error={errors.forma_pagamento}>
                   <Select value={payroll ? 'transferencia' : method} onChange={(e) => setMethod(e.target.value)} disabled={payroll}>

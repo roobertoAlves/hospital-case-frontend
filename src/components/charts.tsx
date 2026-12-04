@@ -78,18 +78,22 @@ export function StackedColumns({ data, series, height = 'h-48', format = (v: num
 export interface RefLine { value: number; label: string; color: string }
 
 /** Line over time with horizontal reference lines (e.g. reorder point, safety stock). */
-export function LineChart({ points, refs = [], format = (v: number) => v.toLocaleString('pt-BR'), marker }: {
+export function LineChart({ points, refs = [], format = (v: number) => v.toLocaleString('pt-BR'), marker, wide = false }: {
   points: { label: string; value: number }[]; refs?: RefLine[]; format?: (v: number) => string; marker?: { index: number; label: string }
+  /** Full-width panels: a wider drawing keeps the text at a normal size. */
+  wide?: boolean
 }) {
-  const W = 600
-  const H = 180
+  const W = wide ? 1300 : 600
+  const H = wide ? 260 : 180
   const pad = { l: 44, r: 12, t: 12, b: 24 }
-  const max = Math.max(1, ...points.map((p) => p.value), ...refs.map((r) => r.value)) * 1.08
+  const top = Math.max(1, ...points.map((p) => p.value), ...refs.map((r) => r.value))
+  const bottom = Math.min(0, ...points.map((p) => p.value), ...refs.map((r) => r.value))
+  const span = (top - bottom) * 1.08 || 1
   const x = (i: number) => pad.l + (i / Math.max(1, points.length - 1)) * (W - pad.l - pad.r)
-  const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b)
+  const y = (v: number) => pad.t + (1 - (v - bottom) / span) * (H - pad.t - pad.b)
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
   const area = `${path} L${x(points.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`
-  const ticks = [0, 0.5, 1].map((f) => max * f / 1.08)
+  const ticks = bottom < 0 ? [bottom, 0, top] : [0, top / 2, top]
   const step = Math.max(1, Math.ceil(points.length / 6))
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Gráfico">
