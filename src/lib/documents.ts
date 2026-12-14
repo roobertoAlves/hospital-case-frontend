@@ -29,6 +29,7 @@ export const REFERRAL_STATUS: Record<string, [string, Tone]> = {
 
 export function examRequestStatus(e: Row): [string, Tone] {
   if (e.status === 'cancelado') return ['Cancelado', 'negative']
+  if (e.id_resultado) return ['Resultado disponível', 'positive']
   if (e.status_agendamento === 'realizado') return ['Realizado', 'positive']
   if (e.status_agendamento === 'ausente') return ['Paciente faltou', 'warning']
   if (e.agendado_para) return [`Agendado para ${formatDate(e.agendado_para)}`, 'positive']

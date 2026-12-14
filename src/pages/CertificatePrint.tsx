@@ -1,3 +1,4 @@
+import { VerifyStamp } from '../components/VerifyStamp'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { LogoMark } from '../components/Logo'
@@ -58,7 +59,8 @@ export default function CertificatePrint({ portal = false }: { portal?: boolean 
         {a.cid10 ? <p className="mt-6 text-[15px]">CID-10: <strong>{String(a.cid10)}</strong> <span className="text-[12px] text-muted">(informado com autorização do paciente)</span></p> : null}
         {a.observacoes ? <p className="mt-4 whitespace-pre-wrap text-[15px]">{String(a.observacoes)}</p> : null}
         <p className="mt-12 text-[15px]">São Paulo, {new Date(`${String(a.emitido_em).slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
-        <footer className="mt-24 flex justify-end">
+        <footer className="mt-24 flex items-end justify-between gap-6">
+          <VerifyStamp code={a.codigo_verificacao} />
           <div className="w-72 border-t border-ink pt-2 text-center text-[13px]">
             <p className="font-semibold">{String(a.medico)}</p>
             <p>CRM {String(a.crm)}/{String(a.crm_uf)}</p>

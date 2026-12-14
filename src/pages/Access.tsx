@@ -100,7 +100,7 @@ export function Login() {
       </form>
       <div className="mt-10 rounded-[var(--radius-card)] bg-raised p-4 text-[12px] leading-relaxed text-muted">
         <p className="mb-1 flex items-center gap-1.5 font-medium text-ink"><Stethoscope className="size-3.5" /> Ambiente de demonstração</p>
-        Paciente: paciente@hospital.local / paciente123<br />Equipe: recepcao@, enfermeiro@, medico@, admin@hospital.local<br />Senhas: recepcao123, enfermeiro123, medico123, admin123.
+        Paciente: paciente@hospital.local / paciente123<br />Equipe: recepcao@, enfermeiro@, medico@, admin@, financeiro@hospital.local<br />Senhas: recepcao123, enfermeiro123, medico123, admin123, financeiro123.
       </div>
     </PublicScreen>
   )

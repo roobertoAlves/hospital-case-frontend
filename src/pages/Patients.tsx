@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, UserPlus, Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Button, ButtonLink, PageHeader, Loading, Input, Panel, Badge, Main, Table, Td, Th, Empty } from '../components/ui'
+import { Button, ButtonLink, PageHeader, Loading, Input, Panel, Badge, Main, Table, Td, Th, Empty, ClickRow } from '../components/ui'
 import { maskedCpf, formatDate, age, or } from '../lib/format'
 import { useSession } from '../lib/session'
 import { useApi } from '../lib/useApi'
@@ -62,7 +62,7 @@ export default function Patients() {
             {r.items.map((p) => {
               const active = Number(p.ativo) === 1
               return (
-                <tr key={String(p.id_paciente)}>
+                <ClickRow key={String(p.id_paciente)} to={`/pacientes/${p.id_paciente}`}>
                   <Td><Link to={`/pacientes/${p.id_paciente}`} className="hover:text-brand-700"><Main sub={`Nasc. ${formatDate(p.data_nascimento)}`}>{String(p.nome)}</Main></Link></Td>
                   <Td className="num">{maskedCpf(p.cpf)}</Td>
                   <Td className="num hidden md:table-cell">{age(p.data_nascimento)} anos</Td>
@@ -72,7 +72,7 @@ export default function Patients() {
                     {active && can('consultas.agendar') && <ButtonLink to={`/agenda/nova?paciente=${p.id_paciente}`} variant="texto" small>Agendar</ButtonLink>}
                     <ButtonLink to={`/pacientes/${p.id_paciente}`} small>Ver ficha</ButtonLink>
                   </Td>
-                </tr>
+                </ClickRow>
               )
             })}
           </Table>

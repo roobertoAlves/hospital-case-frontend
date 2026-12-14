@@ -1,7 +1,8 @@
 import { motion } from 'motion/react'
-import { Loader2 } from 'lucide-react'
+import { ArrowRight, Loader2, type LucideIcon } from 'lucide-react'
+import { cloneElement, isValidElement } from 'react'
 import type { ButtonHTMLAttributes, ComponentType, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import type { Tone } from '../lib/format'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -115,13 +116,87 @@ export function Panel({ title, meta, actions, children, className, delay = 0.05,
   )
 }
 
-export function Kpi({ label, value, note, highlight, delay = 0 }: { label: string; value: ReactNode; note?: ReactNode; highlight?: boolean; delay?: number }) {
+type KpiTone = 'brand' | 'warning' | 'negative' | 'positive'
+const KPI_TONE: Record<KpiTone, string> = {
+  brand: 'border-brand-200 bg-brand-50 text-brand-700',
+  warning: 'border-amber-200 bg-amber-50 text-[#7a3a0c]',
+  negative: 'border-red-200 bg-red-50 text-[#831c1e]',
+  positive: 'border-green-200 bg-green-50 text-[#04250e]',
+}
+
+/** Indicator card. With {@code to} the whole card is a link (hover, focus ring and arrow). */
+export function Kpi({ label, value, note, highlight, delay = 0, to, icon: Icon, tone }: {
+  label: string; value: ReactNode; note?: ReactNode; highlight?: boolean; delay?: number; to?: string; icon?: LucideIcon; tone?: KpiTone
+}) {
+  const t = tone ?? (highlight ? 'brand' : undefined)
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[12px] text-muted">{label}</p>
+        {Icon && <span className={cx('flex size-8 items-center justify-center rounded-lg', t ? 'bg-white/70' : 'bg-raised text-brand-700')}><Icon className="size-4" /></span>}
+      </div>
+      <p className={cx('num mt-1 text-[28px] font-semibold leading-none', t && 'text-current')}>{value}</p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        {note ? <p className="text-[12px] text-faint">{note}</p> : <span />}
+        {to && <ArrowRight className="size-4 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700" />}
+      </div>
+    </>
+  )
+  const cls = cx('group block h-full rounded-[var(--radius-card)] border p-4 transition', t ? KPI_TONE[t] : 'border-line bg-surface',
+    to && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)] focus-visible:outline-2 focus-visible:outline-brand-500')
   return (
-    <FadeIn delay={delay} className={cx('rounded-[var(--radius-card)] border p-4', highlight ? 'border-brand-200 bg-brand-50' : 'border-line bg-surface')}>
-      <p className="text-[12px] text-muted">{label}</p>
-      <p className={cx('num mt-1 text-[28px] font-semibold leading-none', highlight && 'text-brand-700')}>{value}</p>
-      {note && <p className="mt-2 text-[12px] text-faint">{note}</p>}
+    <FadeIn delay={delay} className="h-full">
+      {to ? <Link to={to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}
     </FadeIn>
+  )
+}
+
+const INTERACTIVE = 'a,button,input,select,textarea,label,summary,[role=button],[data-no-row-click]'
+
+/**
+ * Table row that opens {@code to} (or runs {@code onOpen}) when clicked anywhere, not only on
+ * the text. Clicks on buttons/links inside the row keep their own behaviour.
+ */
+export function ClickRow({ to, onOpen, children, className, title }: { to?: string; onOpen?: () => void; children: ReactNode; className?: string; title?: string }) {
+  const navigate = useNavigate()
+  const open = () => (onOpen ? onOpen() : to && navigate(to))
+  return (
+    <tr
+      tabIndex={0}
+      role="link"
+      title={title}
+      className={cx('cursor-pointer focus-visible:bg-brand-50 focus-visible:outline-none', className)}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest(INTERACTIVE) && !window.getSelection()?.toString()) open() }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open() }}
+    >
+      {children}
+    </tr>
+  )
+}
+
+/** Card (any block) that runs {@code onOpen} when clicked anywhere outside its own buttons/links. */
+export function ClickCard({ onOpen, children, className, title }: { onOpen: () => void; children: ReactNode; className?: string; title?: string }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      title={title}
+      className={cx('cursor-pointer rounded-[var(--radius-card)] transition hover:ring-2 hover:ring-brand-200 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none', className)}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest(INTERACTIVE.replace(',[role=button]', '')) && !window.getSelection()?.toString()) onOpen() }}
+      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen() } }}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** List item whose whole surface is the link. */
+export function CardLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+  return (
+    <Link to={to} className={cx('group flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-raised focus-visible:bg-brand-50 focus-visible:outline-none', className)}>
+      {children}
+      <ArrowRight className="size-4 shrink-0 text-faint opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100" />
+    </Link>
   )
 }
 
@@ -154,7 +229,7 @@ export function Field({ label, name, required, help, error, children, className 
       <label htmlFor={name} className="text-[13px] font-medium">
         {label} {required && <span className="text-negative">*</span>}
       </label>
-      {children}
+      {name && isValidElement<{ id?: string }>(children) && !children.props.id ? cloneElement(children, { id: name }) : children}
       {help && !error && <span className="text-[12px] text-faint">{help}</span>}
       {error && <span className="text-[12px] text-negative" role="alert">{error}</span>}
     </div>

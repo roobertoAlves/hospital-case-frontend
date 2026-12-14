@@ -8,7 +8,7 @@ import { useForm } from '../lib/useForm'
 
 const FIELDS = ['nome', 'nome_social', 'nome_mae', 'cpf', 'data_nascimento', 'sexo', 'estado_civil', 'profissao', 'naturalidade', 'tipo_sanguineo',
   'telefone', 'email', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'contato_emergencia_nome', 'contato_emergencia_telefone',
-  'contato_emergencia_parentesco', 'responsavel_nome', 'responsavel_parentesco', 'responsavel_telefone', 'convenio', 'numero_carteirinha', 'cartao_sus'] as const
+  'contato_emergencia_parentesco', 'responsavel_nome', 'responsavel_parentesco', 'responsavel_telefone', 'convenio', 'id_convenio', 'numero_carteirinha', 'cartao_sus'] as const
 const MARITAL = [['solteiro', 'Solteiro(a)'], ['casado', 'Casado(a)'], ['uniao_estavel', 'União estável'], ['divorciado', 'Divorciado(a)'], ['viuvo', 'Viúvo(a)'], ['nao_informado', 'Prefere não informar']]
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 type Values = Record<(typeof FIELDS)[number], string>
@@ -19,6 +19,7 @@ export default function PatientForm() {
   const editing = !!id
   const { data, loading, error } = useApi<{ patient: Record<string, unknown> }>(editing ? `api/patients/${id}` : null)
   const f = useForm<Values>(empty)
+  const { data: insurers } = useApi<{ convenios: Record<string, unknown>[] }>('api/patients/insurers')
 
   useEffect(() => {
     if (!data) return
@@ -99,7 +100,16 @@ export default function PatientForm() {
           {input('responsavel_telefone', 'Telefone', { width: 'sm:col-span-2', mask: maskPhone })}
         </FormSection>
         <FormSection title="Convênio" description="Deixe em branco para atendimento particular.">
-          {input('convenio', 'Convênio', { width: 'sm:col-span-2', max: 80 })}
+          <Field label="Convênio" name="id_convenio" error={f.errors.id_convenio ?? f.errors.convenio} className="sm:col-span-2"
+            help={!f.values.id_convenio && f.values.convenio ? `Ficha antiga: "${f.values.convenio}" (não cadastrado, cobra como particular).` : 'Cadastrados pelo Financeiro.'}>
+            <Select name="id_convenio" value={f.values.id_convenio} onChange={(e) => {
+              const c = insurers?.convenios.find((x) => String(x.id_convenio) === e.target.value)
+              f.setValues({ ...f.values, id_convenio: e.target.value, convenio: c ? String(c.nome) : '' })
+            }}>
+              <option value="">Particular</option>
+              {(insurers?.convenios ?? []).map((c) => <option key={String(c.id_convenio)} value={String(c.id_convenio)}>{String(c.nome)}</option>)}
+            </Select>
+          </Field>
           {input('numero_carteirinha', 'Nº da carteirinha', { width: 'sm:col-span-2', max: 30 })}
           {input('cartao_sus', 'Cartão SUS', { width: 'sm:col-span-2', mask: (v) => v.replace(/\D/g, '').slice(0, 15), help: '15 dígitos.' })}
         </FormSection>

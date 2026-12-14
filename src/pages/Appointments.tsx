@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ReasonDialog, useNotice } from '../components/notices'
 import { DayTimeline } from '../components/DayTimeline'
 import { DayNavigator } from '../components/DayNavigator'
-import { Button, ButtonLink, PageHeader, Loading, Panel, Badge, Main, Table, Td, Th, Empty } from '../components/ui'
+import { Button, ButtonLink, PageHeader, Loading, Panel, Badge, Main, Table, Td, Th, Empty, ClickRow } from '../components/ui'
 import { ApiError, post } from '../lib/api'
 import { longDate, todayIso, formatTime, appointmentStatus } from '../lib/format'
 import { useSession } from '../lib/session'
@@ -57,7 +57,7 @@ export default function Appointments() {
                   const [label, tone] = appointmentStatus(st)
                   const id = Number(c.id_consulta)
                   return (
-                    <tr key={id}>
+                    <ClickRow key={id} to={can('pacientes.view') ? `/pacientes/${c.id_paciente}` : undefined}>
                       <Td className="num text-[15px] font-semibold">{formatTime(c.data_hora)}</Td>
                       <Td>
                         <Main sub={`${c.tipo === 'encaixe' ? 'Encaixe · ' : c.tipo === 'emergencia' ? 'Emergência · ' : ''}${c.especialidade}`}>
@@ -75,7 +75,7 @@ export default function Appointments() {
                           <Button variant="perigoTexto" small onClick={() => setCancelling(c)}>Cancelar</Button>
                         )}
                       </Td>
-                    </tr>
+                    </ClickRow>
                   )
                 })}
               </Table>

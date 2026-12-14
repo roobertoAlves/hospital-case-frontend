@@ -2,7 +2,7 @@ import { HeartPulse } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useNotice } from '../components/notices'
-import { Button, ButtonLink, PageHeader, Loading, Panel, Badge, Main, Priority, Table, Td, Th, Empty } from '../components/ui'
+import { Button, ButtonLink, PageHeader, Loading, Panel, Badge, Main, Priority, Table, Td, Th, Empty, ClickRow } from '../components/ui'
 import { ApiError, post } from '../lib/api'
 import { formatTime, age, appointmentStatus } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -44,7 +44,7 @@ export default function TriageQueue() {
                 const [label, tone] = appointmentStatus(c.status)
                 const years = age(c.data_nascimento)
                 return (
-                  <tr key={id}>
+                  <ClickRow key={id} onOpen={() => (inTriage ? navigate(`/triagem/${id}`) : start(id))} title={inTriage ? 'Continuar triagem' : 'Iniciar triagem'}>
                     <Td className="num font-semibold">{formatTime(c.chegada_em)}</Td>
                     <Td><Main sub={c.tipo === 'emergencia' ? String(c.motivo_emergencia ?? '') : years !== null ? `${years} anos` : undefined}>
                       <span className="inline-flex flex-wrap items-center gap-2">{String(c.paciente)}{c.tipo === 'emergencia' && <Badge tone="negative">Emergência</Badge>}</span></Main></Td>
@@ -55,7 +55,7 @@ export default function TriageQueue() {
                       {inTriage ? <ButtonLink to={`/triagem/${id}`} small>Continuar</ButtonLink>
                         : <Button small variant="primario" loading={starting === id} onClick={() => start(id)}>Iniciar triagem</Button>}
                     </Td>
-                  </tr>
+                  </ClickRow>
                 )
               })}
             </Table>
