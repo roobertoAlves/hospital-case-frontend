@@ -1,6 +1,6 @@
 import {
-  CalendarDays, CalendarPlus, FileCheck, Syringe, ClipboardList, FileText, FlaskConical, HeartPulse, House, IdCard, KeyRound, ListChecks,
-  LifeBuoy, Search, ShieldCheck, Siren, Stethoscope, TestTubes, UserCircle, UserPlus, Users, UsersRound, type LucideIcon,
+  Banknote, Building2, CalendarDays, CalendarPlus, FileCheck, Package, Receipt, Wallet, Syringe, ClipboardList, FileText, FlaskConical, HeartPulse, House, IdCard, KeyRound, ListChecks,
+  LifeBuoy, ScanLine, Search, ShoppingCart, PackageSearch, ShieldCheck, Siren, Stethoscope, TestTubes, TrendingUp, UserCircle, UserPlus, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 
 export interface ItemMenu {
@@ -22,11 +22,20 @@ export const MENU: ItemMenu[] = [
   { section: 'Assistência', label: 'Minha agenda', to: '/agenda', permission: 'agenda.view.propria', icon: CalendarDays },
   { section: 'Assistência', label: 'Fila de triagem', to: '/triagem', permission: 'triagem.fila', icon: HeartPulse, groups: ['enfermeiro'], strict: true },
   { section: 'Assistência', label: 'Fila de atendimento', to: '/atendimento', permission: 'atendimento.fila', icon: Stethoscope, groups: ['medico'], strict: true },
+  { section: 'Assistência', label: 'Laudos de exames', to: '/laudos', permission: 'exames.resultado.registrar', icon: ScanLine, groups: ['medico', 'enfermeiro'], strict: true },
+  { section: 'Assistência', label: 'Solicitar materiais', to: '/solicitar-materiais', permission: 'compras.solicitar', icon: PackageSearch, groups: ['medico', 'enfermeiro'], strict: true },
   { section: 'Administração', label: 'Usuários e permissões', to: '/admin', permission: 'usuarios.view', icon: ShieldCheck, groups: ['admin'] },
   { section: 'Administração', label: 'Profissionais', to: '/profissionais', permission: 'profissionais.manage', icon: IdCard },
   { section: 'Administração', label: 'Especialidades', to: '/especialidades', permission: 'especialidades.manage', icon: ListChecks },
   { section: 'Administração', label: 'Catálogo de exames', to: '/catalogo-exames', permission: 'exames.catalogo.manage', icon: TestTubes },
   { section: 'Administração', label: 'Auditoria', to: '/auditoria', permission: 'auditoria.view', icon: FileText },
+  { section: 'Financeiro', label: 'Visão geral', to: '/financeiro', permission: 'financeiro.view', icon: Wallet, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Contas a receber e pagar', to: '/financeiro?aba=contas', permission: 'financeiro.lancamentos', icon: Receipt, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Previsão de caixa', to: '/financeiro?aba=caixa', permission: 'financeiro.view', icon: TrendingUp, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Preços e convênios', to: '/financeiro?aba=precos', permission: 'financeiro.precos', icon: Building2, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Estoque e materiais', to: '/financeiro?aba=materiais', permission: 'financeiro.materiais', icon: Package, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Compras e fornecedores', to: '/financeiro?aba=compras', permission: 'financeiro.compras', icon: ShoppingCart, groups: ['financeiro'], strict: true },
+  { section: 'Financeiro', label: 'Folha e repasses', to: '/financeiro?aba=folha', permission: 'financeiro.folha', icon: Banknote, groups: ['financeiro'], strict: true },
   { section: 'Conta', label: 'Equipe', to: '/equipe', permission: null, icon: UsersRound, groups: ['gerente'], strict: true },
   { section: 'Conta', label: 'Chamados de suporte', to: '/chamados', permission: null, icon: LifeBuoy },
   { section: 'Conta', label: 'Meu perfil', to: '/perfil', permission: null, icon: UserCircle },
@@ -56,7 +65,9 @@ export function visibleItems(items: ItemMenu[], permissions: string[], groups: s
 }
 
 export function homeFor(groups: string[]): string {
+  if (groups.includes('fornecedor')) return '/fornecedor'
   if (HOSPITAL_GROUPS.some((g) => groups.includes(g))) return '/painel'
+  if (groups.includes('financeiro')) return '/financeiro'
   if (groups.includes('gerente')) return '/equipe'
   if (groups.includes('suporte')) return '/chamados'
   return '/perfil'

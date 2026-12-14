@@ -10,6 +10,7 @@ import { Avatar, cx } from './ui'
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useSession()
   const navigate = useNavigate()
+  const location = useLocation()
   const items = visibleItems(MENU, user?.permissions ?? [], user?.groups ?? [])
   const sections: [string, typeof items][] = []
   for (const i of items) {
@@ -21,6 +22,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     'flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14px] transition-colors',
     isActive ? 'bg-active font-medium text-ink' : 'text-muted hover:bg-white/60 hover:text-ink',
   )
+  // Items that differ only by query (?aba=...) on the same page: match the query too.
+  const tabbed = (to: string) => items.some((o) => o.to !== to && o.to.split('?')[0] === to.split('?')[0] && (o.to.includes('?') || to.includes('?')))
+  const queryActive = (to: string) => {
+    const [base, query] = to.split('?')
+    if (location.pathname !== base) return false
+    const here = new URLSearchParams(location.search)
+    if (query) return [...new URLSearchParams(query)].every(([k, v]) => here.get(k) === v)
+    return items.filter((o) => o.to.startsWith(base + '?')).every((o) => [...new URLSearchParams(o.to.split('?')[1])].every(([k]) => !here.get(k)))
+  }
   return (
     <div className="flex h-full flex-col px-3 py-4">
       <NavLink to="/painel" className="mb-5 px-2" onClick={onNavigate}><Logo /></NavLink>
@@ -30,7 +40,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <div key={section || 'inicio'} className="mb-2">
             {section && <p className="mt-2 mb-1 px-3 text-[11px] font-medium tracking-wide text-faint uppercase">{section}</p>}
             {list.map((i) => (
-              <NavLink key={i.label} to={i.to} end={i.to === '/painel'} className={wrapperClass} onClick={onNavigate}>
+              <NavLink key={i.label} to={i.to} end={i.to === '/painel'} onClick={onNavigate}
+                className={({ isActive }) => wrapperClass({ isActive: tabbed(i.to) ? queryActive(i.to) : isActive })}>
                 <i.icon className="size-[18px]" /> {i.label}
               </NavLink>
             ))}

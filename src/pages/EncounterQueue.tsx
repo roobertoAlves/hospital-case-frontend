@@ -1,13 +1,11 @@
 import { Stethoscope } from 'lucide-react'
-import { useNavigate } from 'react-router'
-import { Alert, Button, PageHeader, Loading, Panel, Badge, Main, Priority, Table, Td, Th, Empty } from '../components/ui'
+import { Alert, Button, PageHeader, Loading, Panel, Badge, Main, Priority, Table, Td, Th, Empty, ClickRow } from '../components/ui'
 import { formatTime, age, appointmentStatus } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 type Row = Record<string, unknown>
 
 export default function EncounterQueue() {
-  const navigate = useNavigate()
   const { data, loading, error, reload } = useApi<{ queue: Row[]; no_professional_record?: boolean }>('api/encounters')
   if (loading && !data) return <Loading variant="table" />
   if (error || !data) return <Empty>{error?.message}</Empty>
@@ -26,7 +24,7 @@ export default function EncounterQueue() {
               const years = age(c.data_nascimento)
               const inEncounter = c.status === 'em_atendimento'
               return (
-                <tr key={String(c.id_consulta)} className="cursor-pointer" onClick={() => navigate(`/atendimento/${c.id_consulta}`)}>
+                <ClickRow key={String(c.id_consulta)} to={`/atendimento/${c.id_consulta}`}>
                   <Td>{c.prioridade ? <Priority color={c.cor_hex} name={c.prioridade} /> : <span className="text-faint">—</span>}</Td>
                   <Td><Main sub={`${years !== null ? `${years} anos · ` : ''}${c.especialidade}${c.medico_original ? ` · tirado da agenda de ${c.medico_original}` : ''}`}>
                     <span className="inline-flex flex-wrap items-center gap-2">{String(c.paciente)}{c.tipo === 'emergencia' && <Badge tone="negative">Emergência</Badge>}</span></Main></Td>
@@ -34,7 +32,7 @@ export default function EncounterQueue() {
                   <Td className="num hidden md:table-cell">{formatTime(c.chegada_em)}</Td>
                   <Td><Badge tone={tone}>{label}</Badge></Td>
                   <Td className="text-right"><Button small variant={inEncounter ? 'secundario' : 'primario'}>{inEncounter ? 'Continuar' : 'Chamar e atender'}</Button></Td>
-                </tr>
+                </ClickRow>
               )
             })}
           </Table>

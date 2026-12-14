@@ -2,7 +2,7 @@ import { Check, FileSearch, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ReasonDialog, useNotice } from '../components/notices'
-import { Tabs, Button, PageHeader, Loading, Panel, Badge, Empty } from '../components/ui'
+import { Tabs, Button, PageHeader, Loading, Panel, Badge, Empty, ClickCard } from '../components/ui'
 import { openFile, ApiError, post } from '../lib/api'
 import { formatDateTime, age } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -30,8 +30,9 @@ export default function MedicalOrders() {
       ) : (
         <div className="grid gap-4">
           {data.orders.map((p, i) => (
-            <Panel key={String(p.id_pedido)} delay={0.03 * i}>
-              <div className="flex flex-wrap items-start gap-4">
+            <Panel key={String(p.id_pedido)} delay={0.03 * i} noPadding>
+              <ClickCard className="flex flex-wrap items-start gap-4 p-5" title="Abrir o pedido anexado"
+                onOpen={() => openFile(`api/medical-orders/${p.id_pedido}/file`).catch((e) => notify(e.message, false))}>
                 <div className="min-w-0 grow">
                   <p className="font-semibold"><Link to={`/pacientes/${p.id_paciente}`} className="hover:text-brand-700">{String(p.paciente)}</Link>
                     <span className="font-normal text-muted"> · {age(p.data_nascimento)} anos</span></p>
@@ -53,7 +54,7 @@ export default function MedicalOrders() {
                     <Button small variant="perigo" icon={X} onClick={() => setRejecting(p)}>Recusar</Button>
                   </> : <Badge tone={p.status === 'aprovado' ? 'positive' : 'negative'}>{p.status === 'aprovado' ? 'Aprovado' : 'Recusado'}</Badge>}
                 </div>
-              </div>
+              </ClickCard>
             </Panel>
           ))}
         </div>

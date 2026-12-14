@@ -1,3 +1,4 @@
+import { VerifyStamp } from '../components/VerifyStamp'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { LogoMark } from '../components/Logo'
@@ -56,7 +57,8 @@ export default function PrescriptionPrint({ portal = false }: { portal?: boolean
           ))}
         </ol>
         {r.orientacoes_gerais ? <p className="mt-8 whitespace-pre-wrap"><strong>Orientações:</strong> {String(r.orientacoes_gerais)}</p> : null}
-        <footer className="mt-24 flex justify-end">
+        <footer className="mt-24 flex items-end justify-between gap-6">
+          <VerifyStamp code={r.codigo_verificacao} />
           <div className="w-72 border-t border-ink pt-2 text-center text-[13px]">
             <p className="font-semibold">{String(r.medico)}</p>
             <p>CRM {String(r.crm)}/{String(r.crm_uf)}</p>

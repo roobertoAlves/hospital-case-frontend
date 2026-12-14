@@ -2,7 +2,7 @@ import { FileText, IdCard } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Dialog, useNotice } from '../components/notices'
-import { Tabs, Button, ButtonLink, PageHeader, Loading, Input, Panel, Badge, Select, Table, Td, Th, Empty, cx } from '../components/ui'
+import { Tabs, Button, ButtonLink, PageHeader, Loading, Input, Panel, Badge, Select, Table, Td, Th, Empty, cx, ClickRow } from '../components/ui'
 import { ApiError, post } from '../lib/api'
 import { formatDateTime, initials } from '../lib/format'
 import { useSession } from '../lib/session'
@@ -50,7 +50,7 @@ function Users({ groups }: { groups: Row[] }) {
             const s = status(u)
             const own = Number(u.id_usuario) === user?.id
             return (
-              <tr key={String(u.id_usuario)}>
+              <ClickRow key={String(u.id_usuario)} onOpen={() => { setEditing(u); setCheckedIds(String(u.ids_grupos ?? '').split(',').filter(Boolean)) }} title="Editar grupos">
                 <Td>
                   <span className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[12px] font-semibold text-brand-900">{initials(String(u.nome))}</span>
@@ -71,7 +71,7 @@ function Users({ groups }: { groups: Row[] }) {
                     ? <Button small variant="perigoTexto" onClick={() => action('api/admin/users/status', { id_usuario: u.id_usuario, status: 0 })}>Inativar</Button>
                     : <Button small variant="texto" onClick={() => action('api/admin/users/status', { id_usuario: u.id_usuario, status: 1 })}>Reativar</Button>)}
                 </Td>
-              </tr>
+              </ClickRow>
             )
           })}
         </Table>

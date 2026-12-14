@@ -1,15 +1,17 @@
-import { FlaskConical, Plus } from 'lucide-react'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { FlaskConical, ImagePlus, Plus } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Dialog, useNotice } from '../components/notices'
+import { ProtectedImage } from '../components/ProtectedImage'
 import { SearchSelect } from '../components/SearchSelect'
 import { Badge, Button, Empty, Field, Input, Loading, Main, PageHeader, Panel, Table, Td, TextArea, Th } from '../components/ui'
-import { ApiError, post } from '../lib/api'
+import { ApiError, post, postForm } from '../lib/api'
 import { categoryLabel } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 type Row = Record<string, unknown>
 interface Data { items: Row[]; locations: Row[]; categories: Row[] }
 
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024
 const EMPTY = { nome: '', codigo: '', categoria: '', id_local: '', duracao_min: '15', preparo: '', descricao: '', exige_pedido: '' }
 
 export default function ExamCatalog() {
@@ -20,6 +22,13 @@ export default function ExamCatalog() {
   const [values, setValues] = useState<Record<string, string>>(EMPTY)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+  const [image, setImage] = useState<File | null>(null)
+  const [hasImage, setHasImage] = useState(false)
+  const [removeImage, setRemoveImage] = useState(false)
+  const [version, setVersion] = useState(0)
+  const [deleting, setDeleting] = useState<Row | null>(null)
+  const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image])
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   const items = useMemo(() => {
     const t = q.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -37,7 +46,8 @@ export default function ExamCatalog() {
   }
 
   const open = (row?: Row) => {
-    setErrors({})
+    setErrors({}); setImage(null); setRemoveImage(false)
+    setHasImage(!!row && Number(row.tem_imagem) === 1)
     if (row) {
       const v: Record<string, string> = {}
       for (const k of Object.keys(EMPTY)) v[k] = row[k] == null ? '' : String(row[k])
@@ -53,11 +63,30 @@ export default function ExamCatalog() {
     e.preventDefault()
     setSaving(true); setErrors({})
     try {
-      const r = await post(editing ? `api/exam-catalog/${editing}` : 'api/exam-catalog', values)
-      notify(r.message ?? 'Salvo.'); setEditing(null); reload()
+      // multipart/form-data: fields + optional "imagem" part; the server keeps it as Base64 under WEB-INF
+      const r = await postForm(editing ? `api/exam-catalog/${editing}` : 'api/exam-catalog',
+        { ...values, remover_imagem: removeImage && !image ? '1' : '0' }, { imagem: image })
+      notify(r.message ?? 'Salvo.'); setEditing(null); setVersion((v) => v + 1); reload()
     } catch (err) {
       if (err instanceof ApiError) { setErrors(err.details ?? {}); notify(err.message, false) }
     } finally { setSaving(false) }
+  }
+
+  const pickImage = (f: File | undefined) => {
+    if (!f) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) { setErrors((x) => ({ ...x, imagem: 'Envie uma imagem JPG, PNG ou WEBP.' })); return }
+    if (f.size > MAX_IMAGE_BYTES) { setErrors((x) => ({ ...x, imagem: 'A imagem pode ter até 3 MB.' })); return }
+    setErrors((x) => ({ ...x, imagem: '' }))
+    setImage(f); setRemoveImage(false)
+  }
+
+  const remove = async () => {
+    if (!deleting) return
+    try {
+      const r = await post(`api/exam-catalog/${deleting.id_tipo_exame}/delete`)
+      notify(r.message ?? 'Excluído.'); reload()
+    } catch (err) { notify(err instanceof ApiError ? err.message : 'Não foi possível excluir.', false) }
+    setDeleting(null)
   }
 
   const toggle = async (row: Row) => {
@@ -84,13 +113,21 @@ export default function ExamCatalog() {
             {items.map((i) => (
               <tr key={String(i.id_tipo_exame)}>
                 <Td className="num font-medium text-brand-700">{String(i.codigo ?? '—')}</Td>
-                <Td><Main sub={`${categoryLabel(i.categoria)}${Number(i.exige_pedido) ? ' · exige pedido' : ''}`}>{String(i.nome)}</Main></Td>
+                <Td>
+                  <div className="flex items-center gap-3">
+                    {Number(i.tem_imagem) === 1
+                      ? <ProtectedImage src={`api/exam-catalog/${i.id_tipo_exame}/image?v=${version}`} alt={`Imagem de ${i.nome}`} className="size-10 shrink-0 rounded-md" />
+                      : <span className="grid size-10 shrink-0 place-items-center rounded-md border border-dashed border-line text-faint" title="Sem imagem"><ImagePlus className="size-4" /></span>}
+                    <Main sub={`${categoryLabel(i.categoria)}${Number(i.exige_pedido) ? ' · exige pedido' : ''}`}>{String(i.nome)}</Main>
+                  </div>
+                </Td>
                 <Td className="hidden text-muted md:table-cell">{String(i.local)}</Td>
                 <Td className="num hidden lg:table-cell">{String(i.duracao_min)} min</Td>
                 <Td>{Number(i.ativo) ? <Badge tone="positive">Ativo</Badge> : <Badge tone="neutral">Inativo</Badge>}</Td>
                 <Td className="text-right whitespace-nowrap">
                   <Button small variant="texto" onClick={() => open(i)}>Editar</Button>
                   <Button small variant={Number(i.ativo) ? 'perigoTexto' : 'texto'} onClick={() => toggle(i)}>{Number(i.ativo) ? 'Desativar' : 'Reativar'}</Button>
+                  {Number(i.agendamentos) === 0 && <Button small variant="perigoTexto" onClick={() => setDeleting(i)}>Excluir</Button>}
                 </Td>
               </tr>
             ))}
@@ -113,11 +150,37 @@ export default function ExamCatalog() {
           </label>
           {field('preparo', 'Preparo', <TextArea name="preparo" rows={2} maxLength={500} value={values.preparo} onChange={(e) => setValues({ ...values, preparo: e.target.value })} />, 'sm:col-span-6')}
           {field('descricao', 'Descrição para o site', <TextArea name="descricao" rows={2} maxLength={300} value={values.descricao} onChange={(e) => setValues({ ...values, descricao: e.target.value })} />, 'sm:col-span-6')}
+          <Field label="Imagem ilustrativa" name="imagem" error={errors.imagem} className="sm:col-span-6"
+            help="JPG, PNG ou WEBP até 3 MB. Fica em pasta protegida no servidor e só aparece para quem está logado.">
+            <div className="flex flex-wrap items-center gap-4">
+              {preview ? <img src={preview} alt="Prévia da nova imagem" className="size-24 rounded-md object-cover" />
+                : hasImage && !removeImage && editing ? <ProtectedImage src={`api/exam-catalog/${editing}/image?v=${version}`} alt="Imagem atual" className="size-24 rounded-md" />
+                : <span className="grid size-24 place-items-center rounded-md border border-dashed border-line text-faint"><ImagePlus className="size-6" /></span>}
+              <div className="flex flex-col items-start gap-1.5">
+                <label className="cursor-pointer text-[13px] font-medium text-brand-700 hover:underline">
+                  {preview || (hasImage && !removeImage) ? 'Trocar imagem' : 'Escolher imagem'}
+                  <input type="file" name="imagem" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                    onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+                {(preview || (hasImage && !removeImage)) && (
+                  <button type="button" className="text-[13px] text-negative hover:underline" onClick={() => { setImage(null); setRemoveImage(true) }}>Remover imagem</button>
+                )}
+              </div>
+            </div>
+          </Field>
           <div className="flex justify-end gap-2 sm:col-span-6">
             <Button type="button" onClick={() => setEditing(null)}>Voltar</Button>
             <Button type="submit" variant="primario" loading={saving}>Salvar</Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog open={!!deleting} onClose={() => setDeleting(null)} title={`Excluir ${deleting?.nome ?? 'exame'}?`}>
+        <p className="text-[14px]">O exame sai do catálogo e a imagem é apagada do servidor. Só é possível excluir exames que nunca foram agendados ou pedidos; os demais devem ser desativados.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setDeleting(null)}>Voltar</Button>
+          <Button variant="perigo" onClick={remove}>Excluir</Button>
+        </div>
       </Dialog>
     </>
   )

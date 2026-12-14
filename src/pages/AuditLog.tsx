@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router'
 import { Tabs, Button, PageHeader, Field, Loading, Input, Panel, Badge, Main, Select, Table, Td, Th, Empty } from '../components/ui'
 import { formatDate, formatDateTime, or } from '../lib/format'
 import { useApi } from '../lib/useApi'
+import { ApiError, post } from '../lib/api'
+import { useNotice } from '../components/notices'
 
 type Row = Record<string, unknown>
 interface AuditTrail {
@@ -106,13 +108,51 @@ function Notifications() {
   )
 }
 
+function EmergencyAccesses() {
+  const [review, setReview] = useState('pendente')
+  const { data, loading, error, reload } = useApi<{ accesses: Row[] }>('api/audit-log/emergency-access', { review })
+  const notify = useNotice()
+  const decide = async (id: unknown, value: string) => {
+    try { const r = await post(`api/audit-log/emergency-access/${id}/review`, { review: value }); notify(r.message ?? 'Revisado.'); reload() }
+    catch (e) { if (e instanceof ApiError) notify(e.message, false) }
+  }
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <Field label="Situação" name="parecer">
+          <Select name="parecer" value={review} onChange={(e) => setReview(e.target.value)}>
+            <option value="pendente">Pendentes de revisão</option><option value="justificado">Justificados</option><option value="indevido">Indevidos</option><option value="">Todos</option>
+          </Select>
+        </Field>
+      </div>
+      {loading && !data ? <Loading variant="table" /> : error ? <Empty>{error.message}</Empty> : !data?.accesses.length ? <Empty>Nenhum acesso de emergência.</Empty> : (
+        <Panel title="Acessos de emergência" meta="médicos que abriram prontuários sem vínculo de atendimento" noPadding>
+          <Table header={<><Th>Quando</Th><Th>Profissional</Th><Th>Paciente</Th><Th>Justificativa</Th><Th>Parecer</Th></>}>
+            {data.accesses.map((a) => (
+              <tr key={String(a.id_acesso)}>
+                <Td className="num whitespace-nowrap">{formatDateTime(a.inicio)}<span className="block text-[12px] text-muted">até {formatDateTime(a.expira_em)}</span></Td>
+                <Td>{String(a.profissional)}</Td>
+                <Td>{String(a.paciente)}</Td>
+                <Td className="max-w-sm">{String(a.justificativa)}</Td>
+                <Td>{a.parecer === 'pendente' ? (
+                  <span className="flex gap-1.5"><Button small onClick={() => decide(a.id_acesso, 'justificado')}>Justificado</Button><Button small variant="perigoTexto" onClick={() => decide(a.id_acesso, 'indevido')}>Indevido</Button></span>
+                ) : <Badge tone={a.parecer === 'indevido' ? 'negative' : 'positive'}>{String(a.parecer)}</Badge>}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Panel>
+      )}
+    </>
+  )
+}
+
 export default function AuditLog() {
-  const [tab, setTab] = useState<'trilha' | 'emails'>('trilha')
+  const [tab, setTab] = useState<'trilha' | 'emails' | 'emergencia'>('trilha')
   return (
     <>
       <PageHeader title="Auditoria" subtitle="Registro somente leitura de acessos e alterações. Não guarda conteúdo clínico, senhas nem tokens. Esta consulta também fica registrada." />
-      <Tabs tabs={[{ id: 'trilha', label: 'Trilha de auditoria' }, { id: 'emails', label: 'E-mails enviados' }]} current={tab} onChange={setTab} />
-      {tab === 'trilha' ? <AuditTrailTab /> : <Notifications />}
+      <Tabs tabs={[{ id: 'trilha', label: 'Trilha de auditoria' }, { id: 'emergencia', label: 'Acessos de emergência' }, { id: 'emails', label: 'E-mails enviados' }]} current={tab} onChange={setTab} />
+      {tab === 'trilha' ? <AuditTrailTab /> : tab === 'emergencia' ? <EmergencyAccesses /> : <Notifications />}
     </>
   )
 }

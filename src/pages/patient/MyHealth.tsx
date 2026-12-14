@@ -8,6 +8,7 @@ import { ApiError, post } from '../../lib/api'
 import { formatDate, longDate, todayIso, formatTime } from '../../lib/format'
 import { useSession } from '../../lib/session'
 import { useApi } from '../../lib/useApi'
+import { AccessLogTable } from '../../components/ClinicalRecord'
 
 type Row = Record<string, unknown>
 interface Summary {
@@ -124,6 +125,11 @@ export default function MyHealth() {
             </ul>
           )}
           {(data.recent_prescriptions ?? 0) > 0 && <Link to="/minha-saude/receitas" className="mt-4 block rounded-[var(--radius-control)] bg-brand-50 px-3 py-2.5 text-[13px] text-brand-900">{data.recent_prescriptions} receita(s) nos últimos 90 dias</Link>}
+        </Panel>
+      </div>
+      <div className="mt-5">
+        <Panel title="Quem acessou meus dados" meta="profissionais que abriram seu prontuário, com data e hora" noPadding delay={0.16}>
+          <AccessLogTable path="api/portal/access-log" showIp={false} />
         </Panel>
       </div>
     </>
